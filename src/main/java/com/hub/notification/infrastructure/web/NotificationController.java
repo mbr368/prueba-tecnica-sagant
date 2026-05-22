@@ -108,12 +108,10 @@ public class NotificationController {
 
         List<DispatchAttemptDto> dispatches = attempts.stream()
                 .map(a -> new DispatchAttemptDto(
-                        a.getId(),
-                        a.getAttemptNumber(),
-                        a.getType(),
-                        a.getStatus(),
-                        a.getErrorMessage(),
-                        a.getCreatedAt()
+                        a.getCreatedAt(),    // → dispatchDate
+                        a.getType(),         // → type
+                        a.getStatus(),       // → status
+                        a.getErrorMessage()  // → errorInfo
                 ))
                 .toList();
 
