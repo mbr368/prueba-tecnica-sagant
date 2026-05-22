@@ -1149,7 +1149,7 @@ afectan el mismo flujo HTTP. Los fixes menores (10/13) y de calidad (14) van al 
 
 ---
 
-## Fix 15. [ ] Corrección de Despachador SERVICE (Desviación RestTemplate)
+## Fix 15. [X] Corrección de Despachador SERVICE (Desviación RestTemplate)
 
 ### Evidencia del gap
 
