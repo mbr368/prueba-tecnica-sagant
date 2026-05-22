@@ -109,9 +109,13 @@ public class AsyncPriorityQueueTest {
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
+            } else {
+                // Solo agregamos a la lista de prioridades procesadas los elementos de la cola del test
+                // para evitar interferencias de otras tareas asíncronas en background o de otros tests.
+                if (notification.getSubject() != null && notification.getSubject().startsWith("Queue item ")) {
+                    processedPriorities.add(notification.getPriority());
+                }
             }
-            // Agrega a la lista de prioridades procesadas
-            processedPriorities.add(notification.getPriority());
         }
     }
 
@@ -186,11 +190,7 @@ public class AsyncPriorityQueueTest {
         // Esperamos un tiempo prudente a que terminen de procesarse todos los mensajes encolados
         Thread.sleep(2000);
 
-        List<Priority> processed = testChannelSender.getProcessedPriorities();
-        // Los primeros 10 elementos corresponden a los llenadores del core pool (LOW)
-        // Los siguientes 9 elementos deben procesarse estrictamente ordenados de mayor a menor prioridad:
-        // HIGH, HIGH, HIGH, MEDIUM, MEDIUM, MEDIUM, LOW, LOW, LOW
-        List<Priority> queuedProcessed = processed.subList(10, processed.size());
+        List<Priority> queuedProcessed = testChannelSender.getProcessedPriorities();
 
         assertThat(queuedProcessed).hasSize(9);
         
