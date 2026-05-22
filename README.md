@@ -85,22 +85,38 @@ Recibe y encola una notificación de forma asincrónica. Soporta control de conc
 * **Roles Permitidos:** `ADMIN`, `NOTIFICATION`
 * **Headers Opcionales:** `Idempotency-Key: <cadena-unica-cliente>`
 
-**Payload de Ejemplo:**
+**Ejemplo cURL:**
+```bash
+curl -X POST http://localhost:8080/api/v1/notifications \
+  -H "Content-Type: application/json" \
+  -H "X-API-KEY: nhub_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6" \
+  -d '{
+    "recipient": "http://localhost:8080/api/v1/webhook",
+    "channel": "SERVICE",
+    "subject": "Alerta de Sistema",
+    "body": "Su pago ha sido procesado con éxito.",
+    "priority": "HIGH",
+    "metadata": {
+      "service": "WHATSAPP",
+      "apikey": "sk_test_12345",
+      "url": "http://localhost:8080/api/v1/webhook",
+      "max_attempts": "3",
+      "retry_delay": "300"
+    }
+  }'
+```
+
+**💡 Simulación de Fallas (Para probar el circuito de reintentos):**
+Si quieres probar que el sistema reintenta los envíos cuando un proveedor externo falla, puedes inyectar `"status": "FAIL"` dentro de `metadata`.
+- Para el canal `EMAIL`: Al detectar esta clave, el sistema abortará el envío antes de contactar al SMTP y lanzará una excepción simulada.
+- Para el canal `SERVICE`: Si usas nuestra URL de prueba `http://localhost:8080/api/v1/webhook` como destinatario, el webhook analizará el payload y responderá con un HTTP `500 Internal Server Error` de manera forzada si detecta este flag.
 ```json
-{
-  "recipient": "https://api.proveedor.com/webhook",
-  "channel": "SERVICE",
-  "subject": "Alerta de Sistema",
-  "body": "Su pago ha sido procesado con éxito.",
-  "priority": "HIGH",
-  "metadata": {
-    "service": "WHATSAPP",
-    "apikey": "sk_test_12345",
-    "url": "https://api.proveedor.com/webhook",
-    "max_attempts": "3",
-    "retry_delay": "300"
-  }
-}
+    "metadata": {
+      "status": "FAIL",
+      "service": "WHATSAPP",
+      "apikey": "sk_test_12345",
+      "url": "http://localhost:8080/api/v1/webhook"
+    }
 ```
 
 * **Respuesta Exitosa (`202 Accepted`):**
@@ -123,11 +139,17 @@ Permite revisar en qué estado se encuentra el envío y ver un historial de inte
 * **URL:** `GET /api/v1/notifications/{uuid}`
 * **Roles Permitidos:** `ADMIN`, `NOTIFICATION`
 
+**Ejemplo cURL:**
+```bash
+curl -X GET http://localhost:8080/api/v1/notifications/123e4567-e89b-12d3-a456-426614174000 \
+  -H "X-API-KEY: nhub_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6"
+```
+
 * **Respuesta Exitosa (`200 OK`):**
 ```json
 {
   "uuid": "123e4567-e89b-12d3-a456-426614174000",
-  "recipient": "https://api.proveedor.com/webhook",
+  "recipient": "http://localhost:8080/api/v1/webhook",
   "channel": "SERVICE",
   "subject": "Alerta de Sistema",
   "body": "Su pago ha sido procesado con éxito.",
@@ -157,11 +179,14 @@ Genera credenciales de acceso para nuevos clientes. Válidas por 10 días.
 * **URL:** `POST /api/v1/apikeys`
 * **Roles Permitidos:** Sólo `ADMIN`
 
-**Payload de Ejemplo:**
-```json
-{
-  "role": "NOTIFICATION"
-}
+**Ejemplo cURL:**
+```bash
+curl -X POST http://localhost:8080/api/v1/apikeys \
+  -H "Content-Type: application/json" \
+  -H "X-API-KEY: <api_key_admin_generada_en_logs>" \
+  -d '{
+    "role": "NOTIFICATION"
+  }'
 ```
 
 * **Respuesta Exitosa (`201 Created`):**
