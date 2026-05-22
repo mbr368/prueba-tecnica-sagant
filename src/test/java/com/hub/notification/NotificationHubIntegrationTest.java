@@ -48,6 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Testcontainers
 @ActiveProfiles("integration")
+@org.junit.jupiter.api.Tag("integration-docker")
 class NotificationHubIntegrationTest {
 
     // -------------------------------------------------------------------------
