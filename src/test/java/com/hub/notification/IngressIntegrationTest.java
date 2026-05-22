@@ -159,7 +159,7 @@ class IngressIntegrationTest {
     }
 
     @Test
-    void whenIngestInvalidEmailFormat_shouldReturn400BadRequestNivel2() throws Exception {
+    void whenIngestInvalidEmailFormat_shouldReturn422UnprocessableEntityNivel2() throws Exception {
         NotificationRequest request = new NotificationRequest(
                 "invalid_email_format",
                 "EMAIL",
@@ -173,8 +173,8 @@ class IngressIntegrationTest {
                 .header("X-API-KEY", NOTIFICATION_RAW_KEY)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Violación de reglas de negocio (Nivel 2)"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.title").value("Formato de destinatario inválido (Nivel 2)"))
                 .andExpect(jsonPath("$.detail", containsString("Recipient must be a valid email address")));
     }
 
