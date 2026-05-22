@@ -52,8 +52,35 @@ public class MdcTaskDecorator implements TaskDecorator {
         }
 
         private Comparable<Object> getComparable(Runnable r) {
+            if (r == null) {
+                return null;
+            }
             if (r instanceof Comparable) {
                 return (Comparable<Object>) r;
+            }
+            if (r instanceof MdcComparableRunnable) {
+                return getComparable(((MdcComparableRunnable) r).delegate);
+            }
+            // Desempaquetado reflexivo para envolturas del framework (lambdas, aspect proxies, anonymous classes)
+            try {
+                Class<?> clazz = r.getClass();
+                while (clazz != null && clazz != Object.class) {
+                    for (java.lang.reflect.Field field : clazz.getDeclaredFields()) {
+                        if (Runnable.class.isAssignableFrom(field.getType())) {
+                            field.setAccessible(true);
+                            Runnable inner = (Runnable) field.get(r);
+                            if (inner != null && inner != r) { // Evitamos autoreferencias infinitas
+                                Comparable<Object> comp = getComparable(inner);
+                                if (comp != null) {
+                                    return comp;
+                                }
+                            }
+                        }
+                    }
+                    clazz = clazz.getSuperclass();
+                }
+            } catch (Exception e) {
+                // Silencioso
             }
             return null;
         }
