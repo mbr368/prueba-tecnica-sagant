@@ -26,6 +26,62 @@ Los fixes que siguen se numeran desde el **06** para mantener la secuencia.
 
 ---
 
+## Tabla de resumen completa
+
+| Fix | Rama | Impacto | Archivos clave | PRD |
+|-----|------|---------|----------------|-----|
+| 06 | `fix/06-notification-status-response-contract` | 🔴 Alto | `NotificationStatusResponse.java`, `NotificationController.java` | NFR-08 §3 |
+| 07 | `fix/07-dispatch-attempt-dto-contract` | 🔴 Alto | `DispatchAttemptDto.java`, `NotificationController.java` | NFR-08 §4 |
+| 08 | `fix/08-notification-request-contract` | 🟠 Medio | `NotificationRequest.java`, `NotificationController.java` | NFR-08 §1 |
+| 09 | `fix/09-webhook-profile-docker` | 🟠 Medio | `docker-compose.yml`, `SecurityConfig.java` | NFR-01 |
+| 10 | `fix/10-logback-compression-policy` | 🟡 Bajo | `logback-spring.xml` | NFR-03 |
+| 11 | `fix/11-exception-handler-complete` | 🟠 Medio | `GlobalExceptionHandler.java` | NFR-06 |
+| 12 | `fix/12-notification-entity-retry-fields` | 🔴 Alto | `NotificationEntity.java`, `Notification.java`, `NotificationRepositoryAdapter.java` | §6 DDL |
+| 13 | `fix/13-idempotency-entity-field-name` | 🟡 Bajo | `IdempotencyEntity.java` | §6 DDL |
+| 14 | `fix/14-test-coverage-jacoco` | 🟠 Medio | `pom.xml`, `src/test/` | §5.1 |
+
+---
+
+## Verificado como correcto (no requiere fix)
+
+Los siguientes puntos fueron verificados en el código real:
+
+| Componente | Resultado |
+|------------|-----------|
+| `AdminBootstrapInitializer` — genera ADMIN key en arranque | ✅ Correcto |
+| `ApplicationCrashRecovery` — re-encola RECEIVED/PROCESSING en arranque | ✅ Correcto |
+| `AsyncConfig` — PriorityBlockingQueue, 10/50 threads, CallerRunsPolicy | ✅ Correcto |
+| `MdcTaskDecorator` — propaga MDC al worker thread | ✅ Correcto |
+| `RetryPolicyConfig` — lee `application.properties` y expone defaults | ✅ Correcto |
+| `SecurityConfig` — BCrypt strength 10, 401/403 con RFC 7807 | ✅ Correcto |
+| `ApiKeyAuthenticationFilter` — filtra claves activas, valida en memoria | ✅ Correcto |
+| `ApiKeyController` — genera clave 37 chars, 10 días de validez | ✅ Correcto |
+| `EmailSenderAdapter` — simula FAIL por metadata | ✅ Correcto |
+| `LogSenderAdapter` — emite RECEIVED/PROCESSING/SENT/FAILED, additivity=false | ✅ Correcto |
+| `MetricsService` — expone 4 métricas custom con Micrometer | ✅ Correcto |
+| `application.properties` — actuator endpoints, retry policy, SMTP | ✅ Correcto |
+| `docker-compose.yml` — postgres, app, loki, promtail, prometheus, grafana | ✅ Correcto (salvo Fix 09) |
+| Validación nivel 2 en `Notification.java` — email, URL, metadata SERVICE | ✅ Correcto |
+| Idempotencia atómica con `DataIntegrityViolationException` | ✅ Correcto |
+| `TestWebhookController` — simula 500 por metadata `status=FAIL` | ✅ Correcto (salvo Fix 09) |
+
+---
+
+## Orden de ejecución recomendado
+
+```
+Fix 12 (campos DB)  →  Fix 06 (status response)  →  Fix 07 (dispatch attempt DTO)
+    →  Fix 08 (request contract)  →  Fix 09 (webhook docker)
+    →  Fix 10 (logback)  →  Fix 11 (exception handler)
+    →  Fix 13 (idempotency field)  →  Fix 14 (coverage)
+```
+
+Fix 12 va primero porque si el schema de la DB cambia después de los DTOs puede haber
+conflictos de contexto en los tests. Los fixes de contrato (06/07/08) van juntos porque
+afectan el mismo flujo HTTP. Los fixes menores (10/13) y de calidad (14) van al final. El Fix 15 corrige la desviación descubierta post-implementación.
+
+---
+
 ## Fix 06 — Contrato de `NotificationStatusResponse` (campos, tipos y nombres)
 
 ### Evidencia del gap
@@ -1090,62 +1146,6 @@ git merge --no-ff fix/14-test-coverage-jacoco \
   -m "merge: fix/14-test-coverage-jacoco into develop"
 git push origin develop
 ```
-
----
-
-## Tabla de resumen completa
-
-| Fix | Rama | Impacto | Archivos clave | PRD |
-|-----|------|---------|----------------|-----|
-| 06 | `fix/06-notification-status-response-contract` | 🔴 Alto | `NotificationStatusResponse.java`, `NotificationController.java` | NFR-08 §3 |
-| 07 | `fix/07-dispatch-attempt-dto-contract` | 🔴 Alto | `DispatchAttemptDto.java`, `NotificationController.java` | NFR-08 §4 |
-| 08 | `fix/08-notification-request-contract` | 🟠 Medio | `NotificationRequest.java`, `NotificationController.java` | NFR-08 §1 |
-| 09 | `fix/09-webhook-profile-docker` | 🟠 Medio | `docker-compose.yml`, `SecurityConfig.java` | NFR-01 |
-| 10 | `fix/10-logback-compression-policy` | 🟡 Bajo | `logback-spring.xml` | NFR-03 |
-| 11 | `fix/11-exception-handler-complete` | 🟠 Medio | `GlobalExceptionHandler.java` | NFR-06 |
-| 12 | `fix/12-notification-entity-retry-fields` | 🔴 Alto | `NotificationEntity.java`, `Notification.java`, `NotificationRepositoryAdapter.java` | §6 DDL |
-| 13 | `fix/13-idempotency-entity-field-name` | 🟡 Bajo | `IdempotencyEntity.java` | §6 DDL |
-| 14 | `fix/14-test-coverage-jacoco` | 🟠 Medio | `pom.xml`, `src/test/` | §5.1 |
-
----
-
-## Verificado como correcto (no requiere fix)
-
-Los siguientes puntos fueron verificados en el código real:
-
-| Componente | Resultado |
-|------------|-----------|
-| `AdminBootstrapInitializer` — genera ADMIN key en arranque | ✅ Correcto |
-| `ApplicationCrashRecovery` — re-encola RECEIVED/PROCESSING en arranque | ✅ Correcto |
-| `AsyncConfig` — PriorityBlockingQueue, 10/50 threads, CallerRunsPolicy | ✅ Correcto |
-| `MdcTaskDecorator` — propaga MDC al worker thread | ✅ Correcto |
-| `RetryPolicyConfig` — lee `application.properties` y expone defaults | ✅ Correcto |
-| `SecurityConfig` — BCrypt strength 10, 401/403 con RFC 7807 | ✅ Correcto |
-| `ApiKeyAuthenticationFilter` — filtra claves activas, valida en memoria | ✅ Correcto |
-| `ApiKeyController` — genera clave 37 chars, 10 días de validez | ✅ Correcto |
-| `EmailSenderAdapter` — simula FAIL por metadata | ✅ Correcto |
-| `LogSenderAdapter` — emite RECEIVED/PROCESSING/SENT/FAILED, additivity=false | ✅ Correcto |
-| `MetricsService` — expone 4 métricas custom con Micrometer | ✅ Correcto |
-| `application.properties` — actuator endpoints, retry policy, SMTP | ✅ Correcto |
-| `docker-compose.yml` — postgres, app, loki, promtail, prometheus, grafana | ✅ Correcto (salvo Fix 09) |
-| Validación nivel 2 en `Notification.java` — email, URL, metadata SERVICE | ✅ Correcto |
-| Idempotencia atómica con `DataIntegrityViolationException` | ✅ Correcto |
-| `TestWebhookController` — simula 500 por metadata `status=FAIL` | ✅ Correcto (salvo Fix 09) |
-
----
-
-## Orden de ejecución recomendado
-
-```
-Fix 12 (campos DB)  →  Fix 06 (status response)  →  Fix 07 (dispatch attempt DTO)
-    →  Fix 08 (request contract)  →  Fix 09 (webhook docker)
-    →  Fix 10 (logback)  →  Fix 11 (exception handler)
-    →  Fix 13 (idempotency field)  →  Fix 14 (coverage)
-```
-
-Fix 12 va primero porque si el schema de la DB cambia después de los DTOs puede haber
-conflictos de contexto en los tests. Los fixes de contrato (06/07/08) van juntos porque
-afectan el mismo flujo HTTP. Los fixes menores (10/13) y de calidad (14) van al final. El Fix 15 corrige la desviación descubierta post-implementación.
 
 ---
 
