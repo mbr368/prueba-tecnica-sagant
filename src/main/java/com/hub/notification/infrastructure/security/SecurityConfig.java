@@ -53,6 +53,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Actuator observability endpoints (NFR-12) are open for scraping
                 .requestMatchers("/actuator/**").permitAll()
+                // Testing webhook endpoint for development and testing
+                .requestMatchers("/api/v1/webhook/**").permitAll()
                 // API key creation restricted strictly to ADMIN (RF-03)
                 .requestMatchers("/api/v1/apikeys").hasRole("ADMIN")
                 // Notification ingestion and status retrieval require ADMIN or NOTIFICATION role
