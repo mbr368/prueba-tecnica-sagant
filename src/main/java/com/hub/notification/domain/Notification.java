@@ -225,28 +225,53 @@ public class Notification {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public int getMaxAttempts() {
+    /**
+     * Returns the max attempts for this notification.
+     * If metadata contains 'max_attempts', it takes priority (NFR-02 dynamic priority).
+     * Otherwise falls back to the provided default (from application.properties).
+     */
+    public int getMaxAttempts(int configDefault) {
         String maxAttemptsStr = metadata.get("max_attempts");
         if (maxAttemptsStr != null) {
             try {
                 return Integer.parseInt(maxAttemptsStr);
             } catch (NumberFormatException e) {
-                // Fallback en caso de error de parseo (ya validado en constructor, pero por seguridad)
+                // Fallback al default
             }
         }
-        return 3; // Valor por defecto
+        return configDefault;
     }
 
-    public int getRetryDelaySeconds() {
+    /**
+     * @deprecated Use {@link #getMaxAttempts(int)} providing the config default.
+     */
+    @Deprecated
+    public int getMaxAttempts() {
+        return getMaxAttempts(3);
+    }
+
+    /**
+     * Returns the retry delay in seconds for this notification.
+     * If metadata contains 'retry_delay', it takes priority (NFR-02 dynamic priority).
+     * Otherwise falls back to the provided default (from application.properties).
+     */
+    public int getRetryDelaySeconds(int configDefault) {
         String retryDelayStr = metadata.get("retry_delay");
         if (retryDelayStr != null) {
             try {
                 return Integer.parseInt(retryDelayStr);
             } catch (NumberFormatException e) {
-                // Fallback
+                // Fallback al default
             }
         }
-        return 5; // Valor por defecto en segundos
+        return configDefault;
+    }
+
+    /**
+     * @deprecated Use {@link #getRetryDelaySeconds(int)} providing the config default.
+     */
+    @Deprecated
+    public int getRetryDelaySeconds() {
+        return getRetryDelaySeconds(5);
     }
 }
-

@@ -4,7 +4,7 @@ import com.hub.notification.application.NotificationDispatcher;
 import com.hub.notification.domain.Notification;
 import com.hub.notification.domain.NotificationRepository;
 import com.hub.notification.domain.Status;
-import com.hub.notification.infrastructure.persistence.DispatchAttemptEntity;
+import com.hub.notification.infrastructure.config.RetryPolicyConfig;
 import com.hub.notification.infrastructure.persistence.DispatchAttemptEntity;
 import com.hub.notification.infrastructure.persistence.JpaDispatchAttemptRepository;
 import com.hub.notification.infrastructure.persistence.JpaNotificationRepository;
@@ -37,19 +37,22 @@ public class AsyncNotificationDispatcher implements NotificationDispatcher {
     private final TaskScheduler taskScheduler;
     private final List<ChannelSender> senders;
     private final MetricsService metricsService;
+    private final RetryPolicyConfig retryPolicyConfig;
 
     public AsyncNotificationDispatcher(NotificationRepository notificationRepository,
                                        JpaNotificationRepository jpaNotificationRepository,
                                        JpaDispatchAttemptRepository jpaDispatchAttemptRepository,
                                        @Qualifier("notificationTaskScheduler") TaskScheduler taskScheduler,
                                        List<ChannelSender> senders,
-                                       MetricsService metricsService) {
+                                       MetricsService metricsService,
+                                       RetryPolicyConfig retryPolicyConfig) {
         this.notificationRepository = notificationRepository;
         this.jpaNotificationRepository = jpaNotificationRepository;
         this.jpaDispatchAttemptRepository = jpaDispatchAttemptRepository;
         this.taskScheduler = taskScheduler;
         this.senders = senders;
         this.metricsService = metricsService;
+        this.retryPolicyConfig = retryPolicyConfig;
     }
 
     @Override
@@ -113,18 +116,21 @@ public class AsyncNotificationDispatcher implements NotificationDispatcher {
             metricsService.recordAttempt(notification.getChannel().name(), notification.getPriority().name(), "FAIL");
 
             // 5. Verificar si se alcanzaron los reintentos máximos
-            if (notification.getCurrentAttempts() >= notification.getMaxAttempts()) {
-                log.error("Max retry attempts reached for notification {}. Marking as FAILED.", notification.getId());
+            // Prioridad dinámica: metadata > application.properties (NFR-02)
+            int maxAttempts = notification.getMaxAttempts(retryPolicyConfig.getDefaultMaxAttempts());
+            if (notification.getCurrentAttempts() >= maxAttempts) {
+                log.error("Max retry attempts ({}) reached for notification {}. Marking as FAILED.",
+                          maxAttempts, notification.getId());
                 notification.updateStatus(Status.FAILED);
                 notificationRepository.save(notification);
                 updateActiveRetriesMetric();
             } else {
-                // Programar reprogramación no bloqueante
-                int delaySeconds = notification.getRetryDelaySeconds();
+                // Programar reprogramación no bloqueante (NFR-02: prohibido Thread.sleep)
+                int delaySeconds = notification.getRetryDelaySeconds(retryPolicyConfig.getDefaultDelaySeconds());
                 LocalDateTime nextRun = LocalDateTime.now().plusSeconds(delaySeconds);
                 Instant runInstant = nextRun.atZone(ZoneId.systemDefault()).toInstant();
 
-                log.info("Rescheduling notification {} for retry in {} seconds (at {})", 
+                log.info("Rescheduling notification {} for retry in {} seconds (at {})",
                          notification.getId(), delaySeconds, nextRun);
 
                 taskScheduler.schedule(() -> dispatch(notification), runInstant);
