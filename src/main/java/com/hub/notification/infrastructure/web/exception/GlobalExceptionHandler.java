@@ -11,6 +11,9 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import jakarta.validation.ConstraintViolationException;
+import org.springframework.security.access.AccessDeniedException;
+import com.hub.notification.domain.exception.InvalidRecipientFormatException;
 
 import java.net.URI;
 import java.util.List;
@@ -81,6 +84,53 @@ public class GlobalExceptionHandler {
         problemDetail.setType(URI.create("about:blank"));
         problemDetail.setTitle("Mensaje HTTP no legible");
         problemDetail.setProperty("error_log", ex.getMostSpecificCause().getMessage());
+        return problemDetail;
+    }
+
+    /**
+     * Captura errores de validación de paths y request params (Nivel 1)
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ProblemDetail handleConstraintViolation(ConstraintViolationException ex) {
+        List<String> violations = ex.getConstraintViolations().stream()
+            .map(v -> "'" + v.getPropertyPath() + "': " + v.getMessage())
+            .toList();
+
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(
+            HttpStatus.BAD_REQUEST,
+            "Parámetros de la petición inválidos."
+        );
+        pd.setType(URI.create("about:blank"));
+        pd.setTitle("Violación de restricción de validación");
+        pd.setProperty("violations", violations);
+        return pd;
+    }
+
+    /**
+     * Captura errores de formato de destinatario asignándoles un código semántico 422 (NFR-07)
+     */
+    @ExceptionHandler(InvalidRecipientFormatException.class)
+    public ProblemDetail handleInvalidRecipient(InvalidRecipientFormatException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(
+            HttpStatus.UNPROCESSABLE_ENTITY,
+            ex.getMessage()
+        );
+        pd.setType(URI.create("about:blank"));
+        pd.setTitle("Formato de destinatario inválido (Nivel 2)");
+        return pd;
+    }
+
+    /**
+     * Captura errores de seguridad (Access Denied / 403 Forbidden) (NFR-06)
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDeniedException(AccessDeniedException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.FORBIDDEN,
+                "No tiene permisos para acceder a este recurso."
+        );
+        problemDetail.setType(URI.create("about:blank"));
+        problemDetail.setTitle("Acceso denegado");
         return problemDetail;
     }
 
