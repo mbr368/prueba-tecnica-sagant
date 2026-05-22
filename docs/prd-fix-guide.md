@@ -975,7 +975,7 @@ git push origin develop
 
 ---
 
-## Fix 14 — Cobertura de tests al 85% con JaCoCo (§5.1)
+## Fix 14. [X] Alcanzar 85% de test coverage con JaCoCo (§5.1)
 
 ### Evidencia del gap
 
@@ -1145,4 +1145,60 @@ Fix 12 (campos DB)  →  Fix 06 (status response)  →  Fix 07 (dispatch attempt
 
 Fix 12 va primero porque si el schema de la DB cambia después de los DTOs puede haber
 conflictos de contexto en los tests. Los fixes de contrato (06/07/08) van juntos porque
-afectan el mismo flujo HTTP. Los fixes menores (10/13) y de calidad (14) van al final.
+afectan el mismo flujo HTTP. Los fixes menores (10/13) y de calidad (14) van al final. El Fix 15 corrige la desviación descubierta post-implementación.
+
+---
+
+## Fix 15. [ ] Corrección de Despachador SERVICE (Desviación RestTemplate)
+
+### Evidencia del gap
+
+Según el reporte **`docs/prd-service-simulation.md`**, la característica de envío para el canal `SERVICE` no debe realizar acciones hacia infraestructura externa ni usar `RestTemplate`.
+Actualmente la clase `ServiceSenderAdapter` utiliza un cliente HTTP real en vez de enrutar los datos internamente hacia el controlador `/api/v1/webhook`.
+
+### Archivos a modificar
+
+- `src/main/java/com/hub/notification/infrastructure/sender/ServiceSenderAdapter.java`
+
+---
+
+### Pasos
+
+#### 1. Crear y moverse a la rama
+
+```bash
+git checkout develop
+git pull origin develop
+git checkout -b fix/15-service-adapter-simulation
+```
+
+#### 2. Modificar el Código
+
+Abre `ServiceSenderAdapter.java` y realiza las siguientes modificaciones:
+
+1. Elimina la inyección de `RestTemplateBuilder` y el atributo `RestTemplate`.
+2. Inyecta directamente el `TestWebhookController` (el controlador local) para simular el enrutamiento interno.
+3. Modifica el método `send()` para que construya el `NotificationRequest` y llame directamente al método `receiveWebhook(requestPayload)` del controlador, sin hacer peticiones HTTP.
+4. Captura si la respuesta devuelve algo distinto a `200 OK` (por ejemplo `500 INTERNAL_SERVER_ERROR`) para lanzar la excepción y detonar el reintento.
+
+#### 3. Probar los cambios
+
+Asegúrate de compilar y correr los tests para verificar que no se rompió la lógica asincrónica de reintentos:
+
+```bash
+mvn clean test
+```
+
+#### 4. Registrar los cambios (Commit)
+
+```bash
+git add src/main/java/com/hub/notification/infrastructure/sender/ServiceSenderAdapter.java
+git commit -m "fix(sender): remove RestTemplate from ServiceSenderAdapter to comply with simulation PRD"
+```
+
+#### 5. Integrar a Develop
+
+```bash
+git checkout develop
+git merge --no-ff fix/15-service-adapter-simulation -m "merge: fix/15-service-adapter-simulation into develop"
+```

@@ -203,17 +203,31 @@ curl -X POST http://localhost:8080/api/v1/apikeys \
 
 ---
 
-## 🏗️ Principales Decisiones de Diseño y Arquitectura
+## 🏗️ Toma de Decisiones de Cada Aspecto del Proyecto
 
-1. **Arquitectura Hexagonal (Ports & Adapters):** 
-   El sistema está completamente desacoplado. Las validaciones de metadatos complejos y reglas de negocio residen en la capa de `domain` pura (sin dependencias de Spring). Se utilizan adaptadores (Adapters) para comunicarse con JPA, Spring Security y el despachador asíncrono.
-2. **Validación Bicapa:**
-   Para rechazar solicitudes basura rápido y sin esfuerzo, la capa de infraestructura/web utiliza anotaciones de `Jakarta Validation` (`@NotBlank`, `@Pattern`) sobre los Records Java entrantes. Posteriormente, el Dominio ejecuta las reglas semánticas condicionales exhaustivas.
-3. **Manejo Excepcional Centralizado (RFC 7807):**
-   Utilizamos un `@RestControllerAdvice` acoplado al estándar _Problem Details for HTTP APIs_, devolviendo respuestas de error altamente estructuradas y descriptivas que blindan la seguridad de la aplicación frente a stack traces internos.
-4. **Idempotencia Atómica DB-First:**
-   La llave de idempotencia del header jamás se revisa con un clásico bloque `SELECT` y posterior `INSERT` que sería vulnerable a condiciones de carrera. Directamente se inserta en una tabla propia delegando al constraint `UNIQUE` del motor relacional la tarea de repeler colisiones concurrentes y recuperar transparentemente al hilo "perdedor".
-5. **Autenticación en Memoria Inteligente:**
-   Ya que es imposible hacer un query directo por el String desencriptado cuando usamos `BCrypt` (por sus salts dinámicos), el filtro de Spring Security extrae únicamente los usuarios activos y vigentes desde la base de datos hacia la memoria temporal, validándolos uno por uno con el `PasswordEncoder`. Esto es `O(N)` pero seguro dado el número acotado de sistemas conectados a la API.
-6. **Observabilidad Unificada (Loki/Grafana/Prometheus):**
-   Uso de JSON Logs correlacionados mediante `SLF4J MDC`. Generación de un `traceId` único al momento del Ingress que se clona vía un `TaskDecorator` hacia los hilos asincrónicos, permitiendo buscar transacciones extremo a extremo a pesar de haber cruzado barreras asíncronas.
+Cada aspecto técnico de este Hub de Notificaciones fue minuciosamente planificado y ejecutado buscando resiliencia, aislamiento, y un alto nivel de seguridad.
+
+### 1. Arquitectura Hexagonal (Ports & Adapters)
+Se optó por esta arquitectura para **aislar por completo el núcleo de negocio**. Las reglas estrictas (como que un destinatario sea un email válido si el canal es `EMAIL`) viven puras en el `Domain`, sin importar de dónde venga la petición. Si mañana se desea cambiar la base de datos o reemplazar Spring Boot por otro framework, el modelo de dominio no sufrirá ningún cambio.
+
+### 2. Manejo de Concurrencia mediante Base de Datos (DB-First)
+Uno de los grandes desafíos de un sistema asíncrono es recibir la misma petición dos veces al mismo tiempo (ej: fallos de red en móviles). En vez de usar el anti-patrón de `SELECT` y luego `INSERT` (que es vulnerable a condiciones de carrera), se decidió **insertar directamente el ID de idempotencia**. La responsabilidad de frenar las colisiones se le delegó al motor relacional de PostgreSQL (`UNIQUE Constraint`), garantizando que sea matemáticamente imposible duplicar envíos. 
+
+### 3. Asincronismo y Scheduling No-Bloqueante
+En lugar de encolar notificaciones y usar métodos peligrosos como `Thread.sleep` (lo cual satura y tumba los servidores al quedarse sin hilos disponibles), decidimos aplicar el patrón de **Scheduling Asíncrono**. Cuando un proveedor falla, el hilo actual muere de inmediato, y la base de datos registra el fallo calculando cuándo será el próximo intento. El despachador sólo procesará de nuevo la notificación cuando esa fecha madure, asegurando que la API principal siga operando al 100%.
+
+### 4. Seguridad de "Memoria Inteligente" con BCrypt
+Guardar API Keys en texto plano es inaceptable, pero hashearlos con `BCrypt` introduce el problema del 'Salt' aleatorio, lo que hace imposible buscarlos directamente en la DB mediante un `WHERE`. Para evitar traer toda la base de datos a memoria por cada request, implementamos un filtro intermedio. El sistema primero filtra a nivel SQL **sólo las credenciales que se encuentran activas y vigentes**, logrando que la posterior verificación computacional contra el hash en memoria (`PasswordEncoder.matches()`) sea eficiente y 100% segura.
+
+### 5. Validación Dividida (Bicapa)
+Para no ensuciar el Dominio con dependencias del framework, implementamos dos capas de defensa:
+*   **Defensa Sintáctica:** Se usaron Java Records inmutables junto con anotaciones estándar de Jakarta (`@NotBlank`, `@Pattern`) en la capa `REST` para rechazar estructuras inválidas o vacías al milisegundo, actuando como escudo.
+*   **Defensa Semántica:** Las condiciones de negocio cruzadas (ej: "si canal es SERVICE debe haber una URL en metadata") viven en los constructores de las Entidades, levantando excepciones personalizadas del dominio que se traducen mágicamente al cliente en formato JSON estándar (RFC 7807) a través de un `@RestControllerAdvice`.
+
+### 6. Despacho por Prioridades Dinámicas
+Implementamos una `PriorityBlockingQueue` interna. Un mensaje de prioridad `HIGH` siempre se colará adelante en el pool de hilos de un mensaje de prioridad `LOW` que haya llegado antes, garantizando la fluidez de las alertas vitales.
+
+### 7. Trazabilidad Asincrónica Total
+Implementamos SLF4J con `MDC` para generar un único `traceId` apenas el Request toca el Ingress API. Desarrollamos un *Decorator* (`TaskDecorator`) que copia este contexto cuando la tarea se inyecta en el *Thread Pool* en background, permitiendo rastrear el ciclo de vida completo del mensaje sin perder el rastro al cruzar hilos, optimizando la posterior integración en herramientas modernas de observabilidad como **Grafana Loki**.
+
+
