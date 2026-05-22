@@ -90,6 +90,7 @@ public class NotificationController {
                 .map(a -> new com.hub.notification.infrastructure.web.dto.DispatchAttemptDto(
                         a.getId(),
                         a.getAttemptNumber(),
+                        a.getType(),
                         a.getStatus(),
                         a.getErrorMessage(),
                         a.getCreatedAt()
