@@ -13,17 +13,17 @@ public class IdempotencyEntity implements Persistable<String> {
     @Column(name = "idempotency_key", nullable = false, unique = true)
     private String idempotencyKey;
 
-    @Column(name = "notification_id", nullable = false, unique = true)
-    private UUID notificationId;
+    @Column(name = "request_uuid", nullable = false, unique = true)
+    private UUID requestUuid;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
     public IdempotencyEntity() {}
 
-    public IdempotencyEntity(String idempotencyKey, UUID notificationId, LocalDateTime createdAt) {
+    public IdempotencyEntity(String idempotencyKey, UUID requestUuid, LocalDateTime createdAt) {
         this.idempotencyKey = idempotencyKey;
-        this.notificationId = notificationId;
+        this.requestUuid = requestUuid;
         this.createdAt = createdAt;
     }
 
@@ -45,12 +45,12 @@ public class IdempotencyEntity implements Persistable<String> {
         this.idempotencyKey = idempotencyKey;
     }
 
-    public UUID getNotificationId() {
-        return notificationId;
+    public UUID getRequestUuid() {
+        return requestUuid;
     }
 
-    public void setNotificationId(UUID notificationId) {
-        this.notificationId = notificationId;
+    public void setRequestUuid(UUID requestUuid) {
+        this.requestUuid = requestUuid;
     }
 
     public LocalDateTime getCreatedAt() {

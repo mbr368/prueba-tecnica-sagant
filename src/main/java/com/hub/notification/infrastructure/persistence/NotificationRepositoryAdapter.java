@@ -40,7 +40,7 @@ public class NotificationRepositoryAdapter implements NotificationRepository {
     @Override
     public Optional<UUID> findNotificationIdByIdempotencyKey(String idempotencyKey) {
         return jpaIdempotencyRepository.findById(idempotencyKey)
-                .map(IdempotencyEntity::getNotificationId);
+                .map(IdempotencyEntity::getRequestUuid);
     }
 
     private NotificationEntity toEntity(Notification domain) {
