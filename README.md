@@ -1,61 +1,194 @@
 # Hub de Notificaciones Distribuido (Prueba Técnica Java Senior)
 
-Este repositorio contiene la implementación de un servicio REST que actúa como un hub centralizado para recibir, encolar asincrónicamente y despachar notificaciones a través de múltiples canales (LOG y SERVICE/Webhooks), asegurando la resiliencia mediante políticas de reintentos individuales.
+Este repositorio contiene la implementación de un servicio REST que actúa como un hub centralizado para recibir, encolar asincrónicamente y despachar notificaciones a través de múltiples canales (`LOG`, `EMAIL` y `SERVICE`/Webhooks). El sistema está diseñado asegurando la resiliencia mediante políticas de reintentos individuales, aislamiento de dependencias y una arquitectura robusta orientada a eventos.
+
+## 🎯 ¿Por qué este proyecto y cómo lo resolvimos?
+
+**El Problema:**
+En sistemas distribuidos modernos, la necesidad de enviar notificaciones (emails, mensajes de WhatsApp, webhooks) es constante. Hacerlo de forma sincrónica acopla los servicios, degrada los tiempos de respuesta y expone al sistema a fallas en cadena si el proveedor externo (ej: servidor SMTP o API de WhatsApp) se cae. 
+
+**La Solución:**
+Desarrollamos un Hub Centralizado que:
+1. **Desacopla la recepción del envío:** Al recibir la solicitud, el sistema guarda la intención en PostgreSQL e inmediatamente devuelve un `202 Accepted` al cliente con un ID único para trazabilidad.
+2. **Procesa asincrónicamente con prioridad:** Se despachan las notificaciones utilizando un pool de hilos respaldado por una `PriorityBlockingQueue`, asegurando que los mensajes críticos (`HIGH`) salgan primero.
+3. **Garantiza la resiliencia:** Si el envío falla, no bloqueamos hilos (`Thread.sleep` prohibido). Utilizamos tareas programadas (Scheduling) para intentar nuevamente en el futuro según las directivas de reintento configurables por cada mensaje.
+4. **Protege contra concurrencia:** Implementamos llaves de idempotencia (`Idempotency-Key`) procesadas atómicamente a nivel base de datos para evitar envíos duplicados durante ráfagas de peticiones o caídas de red.
+
+---
 
 ## 🚀 Cómo levantar el proyecto
 
-El proyecto está diseñado para ser levantado desde cero con un solo comando utilizando Docker.
+El proyecto está diseñado para ser levantado desde cero con un solo comando utilizando Docker y Docker Compose, ofreciendo una experiencia de onboarding "un solo click".
 
+### Precondiciones
+- **Docker** y **Docker Compose** instalados.
+
+### Pasos para iniciar (Entorno Local)
+
+1. **Levantar los servicios (Aplicación + PostgreSQL + Observabilidad):**
+   ```bash
+   docker-compose up --build -d
+   ```
+   *Esto iniciará la base de datos, el backend Java, Prometheus, Loki y Grafana en red aislada.*
+
+2. **Obtener la API Key Inicial (Bootstrap):**
+   Por seguridad, el sistema nace cerrado. Al levantarse, detectará que la DB está vacía y generará por consola una credencial `ADMIN` temporal válida por 1 día.
+   ```bash
+   docker-compose logs -f app | grep "Bootstrap"
+   # Copia la llave que tiene el formato: nhub_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+   ```
+
+3. **Verificar que la API responde:**
+   El servicio REST principal quedará expuesto en `http://localhost:8080`.
+
+---
+
+## 🧪 Validaciones y Testing
+
+Para el evaluador técnico, el proyecto incluye suites de pruebas unitarias y de integración preparadas para ser ejecutadas de forma independiente o a través de Maven.
+
+### Precondiciones para Testing Local
+- **Java 21** y **Maven 3.9+** instalados en la máquina host.
+- (Opcional) Docker encendido si se ejecutan las pruebas de integración que utilizan Testcontainers.
+
+### Ejecución de Pruebas Unitarias
+Valida la lógica de negocio pura (dominio, validaciones complejas de metadatos, enrutamiento) de manera aislada con una meta de cobertura estricta del 85% impuesta por JaCoCo.
 ```bash
-# 1. Clonar el repositorio
-git clone <URL_DEL_REPOSITORIO>
-cd hub-notificaciones
-
-# 2. Levantar los servicios (Aplicación + Base de Datos PostgreSQL)
-docker-compose up --build -d
-
-# 3. Revisar los logs para obtener la API Key de inicialización
-docker-compose logs -f app
+# Ejecutar solo los test unitarios
+mvn test
 ```
 
-El servicio REST principal quedará expuesto en el puerto `8080`.
+### Ejecución de Pruebas de Integración (Testcontainers & Wiremock)
+Las pruebas de integración levantan un contenedor efímero de PostgreSQL real usando Testcontainers y simulan los proveedores externos (Webhooks) utilizando WireMock, asegurando el aislamiento completo.
+```bash
+# Ejecutar toda la suite de validación (incluye test unitarios, de integración y reporte JaCoCo)
+mvn verify
+```
+*Si no dispones de Docker localmente y los Testcontainers fallan, puedes excluirlos con:*
+```bash
+mvn verify -Dexcluded.groups="integration-docker"
+```
 
-## 📋 Precondiciones
+El reporte de cobertura de JaCoCo se generará en: `target/site/jacoco/index.html`.
 
-Para compilar y correr el sistema necesitas tener instalados:
-- **Docker** y **Docker Compose**.
-- (Opcional para desarrollo local sin Docker) **Java 21** y **Maven**.
+---
 
-## 🔑 Credenciales de Prueba
+## 📚 Documentación de Endpoints (API)
 
-El sistema utiliza seguridad mediante **API Keys** dinámicas hasheadas con BCrypt.
+Todas las peticiones a la API deben incluir el header de seguridad:
+`X-API-KEY: <tu_api_key_generada>`
 
-**Bootstrap Inicial:** Al correr la aplicación por primera vez con una base de datos vacía, el sistema genera automáticamente una credencial de tipo `ADMIN` (válida por 1 día) y la imprime en la consola de logs.
-* **Header requerido en las peticiones:** `X-API-KEY: <tu_api_key_generada>`
+### 1. Ingress API - Enviar Notificación
+Recibe y encola una notificación de forma asincrónica. Soporta control de concurrencia mediante idempotencia.
 
-Podés utilizar esta llave inicial para llamar al endpoint `POST /api/v1/apikeys` y crear más llaves para futuros clientes con rol `NOTIFICATION`.
+* **URL:** `POST /api/v1/notifications`
+* **Roles Permitidos:** `ADMIN`, `NOTIFICATION`
+* **Headers Opcionales:** `Idempotency-Key: <cadena-unica-cliente>`
 
-## 🏗️ Decisiones de Diseño
+**Payload de Ejemplo:**
+```json
+{
+  "recipient": "https://api.proveedor.com/webhook",
+  "channel": "SERVICE",
+  "subject": "Alerta de Sistema",
+  "body": "Su pago ha sido procesado con éxito.",
+  "priority": "HIGH",
+  "metadata": {
+    "service": "WHATSAPP",
+    "apikey": "sk_test_12345",
+    "url": "https://api.proveedor.com/webhook",
+    "max_attempts": "3",
+    "retry_delay": "300"
+  }
+}
+```
 
-1. **Aislamiento de Lógica y Colas (DIP):** Se aplicó el Principio de Inversión de Dependencias para desacoplar el procesamiento asincrónico de las reglas de negocio. Actualmente la cola funciona en memoria, pero la abstracción permite migrar a RabbitMQ o Kafka en el futuro creando un simple adaptador, sin tocar un solo servicio de la capa de dominio.
-2. **Modelo Relacional Inmutable y Desacoplado:** Cada solicitud entrante representa un único despacho a través de un canal específico (`LOG`, `EMAIL`, o `SERVICE`). El atributo `recipient` se valida condicionalmente según el canal seleccionado (ej. formato email o URL de webhook). Al persistir la notificación en la tabla `NOTIFICATIONS` (1:1 con la petición y clave de idempotencia), su ciclo de vida y reintentos se gestionan de forma totalmente aislada, simplificando el modelo y eliminando acoplamientos innecesarios.
-3. **Resiliencia Basada en Metadata:** Las políticas de reintento son dinámicas y configurables. El sistema soporta defaults globales (ej. 3 reintentos), pero permite que el cliente, mediante el envío del mapa de `metadata` en el payload, sobrescriba la cantidad de retries y delay específicos priorizando la criticidad del mensaje.
+* **Respuesta Exitosa (`202 Accepted`):**
+```json
+{
+  "uuid": "123e4567-e89b-12d3-a456-426614174000",
+  "recipient": "https://api.proveedor.com/webhook",
+  "channel": "SERVICE",
+  "subject": "Alerta de Sistema",
+  "body": "Su pago ha sido procesado con éxito.",
+  "priority": "HIGH",
+  "metadata": { ... },
+  "statusUrl": "http://localhost:8080/api/v1/notifications/123e4567-e89b-12d3-a456-426614174000"
+}
+```
 
-## ⚖️ Trade-offs y Limitaciones
+### 2. Consulta de Estado
+Permite revisar en qué estado se encuentra el envío y ver un historial de intentos.
 
-Por restricciones de tiempo, se tomaron las siguientes decisiones conscientes:
-* **Motor de Mensajería Transitorio:** Se utilizó un despachador en memoria en lugar de un broker robusto (RabbitMQ/Kafka). Esto limita la persistencia del mensaje "en vuelo" en caso de una caída abrupta del nodo, recayendo en la base de datos relacional para recuperar el estado no procesado al reiniciar. Con más tiempo, se integraría un broker de colas externo real.
-* **Monitoreo/Métricas Avanzadas:** Se priorizó el volcado de logs estructurados analíticos. Con más tiempo, integraría dependencias como Micrometer con Prometheus y Grafana para visualizar la saturación de las colas, tiempo de vida y la tasa de fallos de despacho en tiempo real.
-* **Canal Email:** Se priorizaron a nivel de desarrollo los canales `LOG` y `SERVICE` (webhook HTTP), cubriendo el mínimo técnico de dos canales requeridos. El despachante SMTP quedó como un adaptador futuro.
+* **URL:** `GET /api/v1/notifications/{uuid}`
+* **Roles Permitidos:** `ADMIN`, `NOTIFICATION`
 
-## 🌐 Consideración sobre Jakarta EE
+* **Respuesta Exitosa (`200 OK`):**
+```json
+{
+  "uuid": "123e4567-e89b-12d3-a456-426614174000",
+  "recipient": "https://api.proveedor.com/webhook",
+  "channel": "SERVICE",
+  "subject": "Alerta de Sistema",
+  "body": "Su pago ha sido procesado con éxito.",
+  "priority": "HIGH",
+  "status": "SENT",
+  "lastStatusAt": "2026-05-22T12:00:00",
+  "attempts": [
+    {
+      "dispatchDate": "2026-05-22T11:55:00",
+      "type": "ENVIO",
+      "status": "FAIL",
+      "errorInfo": "500 Internal Server Error"
+    },
+    {
+      "dispatchDate": "2026-05-22T12:00:00",
+      "type": "ENVIO",
+      "status": "SUCCESS",
+      "errorInfo": null
+    }
+  ]
+}
+```
 
-**Pregunta de diseño (del evaluador):** *Si este servicio debiera deployarse en un servidor de aplicaciones Jakarta EE (como WildFly), ¿qué cambiarías en el diseño y por qué?*
+### 3. Crear nuevas API Keys
+Genera credenciales de acceso para nuevos clientes. Válidas por 10 días.
 
-Al pasar a Jakarta EE, el diseño de la infraestructura cambiaría radicalmente: **delegaría por completo la gestión de recursos pesados (pooling de conexiones, concurrencia de hilos y transaccionalidad distribuida) al Application Server**, abandonando la gestión manual de hilos por framework de la aplicación standalone para no colapsar la JVM.
+* **URL:** `POST /api/v1/apikeys`
+* **Roles Permitidos:** Sólo `ADMIN`
 
-Los cambios arquitectónicos serían:
-1. **Manejo de Asincronía y Colas:** Reemplazaría la ejecución asincrónica basada en memoria (`@Async` o `ExecutorService` de Java SE) por los estándares empresariales **JMS (Java Message Service)**. Despacharía la notificación interna a una cola JMS y utilizaría **MDBs (Message-Driven Beans)** para que el Application Server levante y destruya instancias asincrónicas de manera concurrente y transaccional, controlando nativamente los límites del thread pool.
-2. **Inyección de Dependencias:** Sustituiría el framework contenedor de Spring por **CDI (Contexts and Dependency Injection)** (`@Inject`, `@ApplicationScoped`).
-3. **Exposición REST:** Migraría Spring Web MVC hacia la especificación **JAX-RS**.
-4. **Persistencia:** En lugar de inicializar conexiones localmente en `application.properties`, le solicitaría al servidor un `DataSource` (ej. Agroal/Hikari) pre-provisto vía **JNDI**. Utilizaría **JPA puro** manejado con **JTA (Jakarta Transactions)** para que el servidor garantice consistencia y rollbacks si el encolado JMS y la Base de Datos fallan a la vez.
+**Payload de Ejemplo:**
+```json
+{
+  "role": "NOTIFICATION"
+}
+```
+
+* **Respuesta Exitosa (`201 Created`):**
+```json
+{
+  "rawApiKey": "nhub_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6",
+  "role": "NOTIFICATION",
+  "createdAt": "2026-05-22T12:00:00",
+  "expiresAt": "2026-06-01T12:00:00"
+}
+```
+
+*(Importante: Es la única vez que se muestra `rawApiKey`. El backend sólo guarda el hash BCrypt).*
+
+---
+
+## 🏗️ Principales Decisiones de Diseño y Arquitectura
+
+1. **Arquitectura Hexagonal (Ports & Adapters):** 
+   El sistema está completamente desacoplado. Las validaciones de metadatos complejos y reglas de negocio residen en la capa de `domain` pura (sin dependencias de Spring). Se utilizan adaptadores (Adapters) para comunicarse con JPA, Spring Security y el despachador asíncrono.
+2. **Validación Bicapa:**
+   Para rechazar solicitudes basura rápido y sin esfuerzo, la capa de infraestructura/web utiliza anotaciones de `Jakarta Validation` (`@NotBlank`, `@Pattern`) sobre los Records Java entrantes. Posteriormente, el Dominio ejecuta las reglas semánticas condicionales exhaustivas.
+3. **Manejo Excepcional Centralizado (RFC 7807):**
+   Utilizamos un `@RestControllerAdvice` acoplado al estándar _Problem Details for HTTP APIs_, devolviendo respuestas de error altamente estructuradas y descriptivas que blindan la seguridad de la aplicación frente a stack traces internos.
+4. **Idempotencia Atómica DB-First:**
+   La llave de idempotencia del header jamás se revisa con un clásico bloque `SELECT` y posterior `INSERT` que sería vulnerable a condiciones de carrera. Directamente se inserta en una tabla propia delegando al constraint `UNIQUE` del motor relacional la tarea de repeler colisiones concurrentes y recuperar transparentemente al hilo "perdedor".
+5. **Autenticación en Memoria Inteligente:**
+   Ya que es imposible hacer un query directo por el String desencriptado cuando usamos `BCrypt` (por sus salts dinámicos), el filtro de Spring Security extrae únicamente los usuarios activos y vigentes desde la base de datos hacia la memoria temporal, validándolos uno por uno con el `PasswordEncoder`. Esto es `O(N)` pero seguro dado el número acotado de sistemas conectados a la API.
+6. **Observabilidad Unificada (Loki/Grafana/Prometheus):**
+   Uso de JSON Logs correlacionados mediante `SLF4J MDC`. Generación de un `traceId` único al momento del Ingress que se clona vía un `TaskDecorator` hacia los hilos asincrónicos, permitiendo buscar transacciones extremo a extremo a pesar de haber cruzado barreras asíncronas.
