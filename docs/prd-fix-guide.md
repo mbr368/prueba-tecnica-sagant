@@ -1202,3 +1202,86 @@ git commit -m "fix(sender): remove RestTemplate from ServiceSenderAdapter to com
 git checkout develop
 git merge --no-ff fix/15-service-adapter-simulation -m "merge: fix/15-service-adapter-simulation into develop"
 ```
+
+---
+
+## Fix 16. [ ] Corrección de Redundancia: Eliminación de `metadata -> url`
+
+### Evidencia del gap
+
+El código actual está recibiendo y validando un atributo llamado `url` dentro del mapa de `metadata` para las notificaciones de tipo `SERVICE`. Sin embargo, la URL del webhook ya se está enviando y validando correctamente a nivel del atributo principal `recipient` (ver `Notification.java` donde se valida `this.recipient` como URL).
+
+Exigir `metadata -> url` es una redundancia arquitectónica. **El código no debe utilizar ni hacer referencia a `metadata -> url`**. En todo lugar donde se necesite el destino del webhook, se debe utilizar explícitamente el atributo `recipient`.
+
+### Archivos a modificar
+
+1. `src/main/java/com/hub/notification/domain/Notification.java`
+2. `src/test/java/com/hub/notification/domain/NotificationTest.java`
+3. `src/test/java/com/hub/notification/SendersIntegrationTest.java`
+4. `src/test/java/com/hub/notification/IngressIntegrationTest.java`
+5. `src/test/java/com/hub/notification/NotificationHubIntegrationTest.java`
+
+---
+
+### Pasos Detallados
+
+#### 1. Crear y moverse a la rama
+
+```bash
+git checkout develop
+git pull origin develop
+git checkout -b fix/16-metadata-url-removal
+```
+
+#### 2. Modificar el Dominio (`Notification.java`)
+
+Abre `Notification.java` y dirígete al método `validateServiceMetadata()` (aproximadamente en la línea 136).
+Debes **eliminar completamente** el bloque que valida la existencia de la URL en la metadata.
+
+Elimina este fragmento:
+```java
+        // Validar 'url'
+        String url = this.metadata.get("url");
+        if (url == null || url.isBlank()) {
+            throw new InvalidNotificationMetadataException("Metadata must contain 'url' key for SERVICE channel");
+        }
+        validateUrl(url, "Metadata URL");
+```
+
+#### 3. Limpiar las Pruebas Unitarias (`NotificationTest.java`)
+
+Abre `NotificationTest.java`:
+1. Elimina cualquier inserción de la llave `url` en los mapas `meta` (ej: `meta.put("url", "http://valid-url.com")`).
+2. Elimina los tests específicos que validaban fallos por falta de la llave `url` (por ejemplo, el bloque que creaba `metaNullUrl` y esperaba una excepción `InvalidNotificationMetadataException`).
+
+#### 4. Limpiar Pruebas de Integración
+
+Revisa los siguientes archivos de integración y elimina los `metadata.put("url", ...)` que existan en la configuración de los Payload de prueba:
+*   `SendersIntegrationTest.java` (aproximadamente en las líneas 154 y 190).
+*   `IngressIntegrationTest.java` (aproximadamente en las líneas 143 y 206).
+*   `NotificationHubIntegrationTest.java` (línea 249, en la construcción del Payload simulado, eliminar la llave `"url"`).
+
+#### 5. Probar los cambios
+
+Asegúrate de que no quede ninguna referencia estática a `"url"` (en el contexto de la metadata) compilando y corriendo toda la suite de tests:
+
+```bash
+mvn clean test
+```
+
+#### 6. Registrar los cambios (Commit)
+
+Agrega todos los archivos modificados y registra el commit:
+
+```bash
+git add src/main/java/com/hub/notification/domain/Notification.java
+git add src/test/
+git commit -m "fix(domain): remove redundant 'url' from metadata, relying solely on 'recipient'"
+```
+
+#### 7. Integrar a Develop
+
+```bash
+git checkout develop
+git merge --no-ff fix/16-metadata-url-removal -m "merge: fix/16-metadata-url-removal into develop"
+```
