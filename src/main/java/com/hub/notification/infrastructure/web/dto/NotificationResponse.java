@@ -2,16 +2,20 @@ package com.hub.notification.infrastructure.web.dto;
 
 import com.hub.notification.domain.Channel;
 import com.hub.notification.domain.Priority;
-import com.hub.notification.domain.Status;
-import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Response payload for 202 Accepted as defined in NFR-08.
+ * Fields: uuid, recipient, channel, subject, body, priority, metadata, statusUrl.
+ */
 public record NotificationResponse(
-    UUID id,
+    UUID uuid,
     String recipient,
-    Priority priority,
-    Channel channel,
-    Status status,
-    String statusUrl,
-    LocalDateTime createdAt
+    String channel,
+    String subject,
+    String body,
+    String priority,
+    Map<String, String> metadata,
+    String statusUrl
 ) {}

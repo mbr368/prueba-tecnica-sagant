@@ -4,10 +4,14 @@ import com.hub.notification.application.IngressNotificationUseCase;
 import com.hub.notification.domain.Notification;
 import com.hub.notification.domain.NotificationRepository;
 import com.hub.notification.domain.exception.NotificationNotFoundException;
+import com.hub.notification.infrastructure.persistence.JpaDispatchAttemptRepository;
+import com.hub.notification.infrastructure.web.dto.DispatchAttemptDto;
 import com.hub.notification.infrastructure.web.dto.NotificationRequest;
 import com.hub.notification.infrastructure.web.dto.NotificationResponse;
+import com.hub.notification.infrastructure.web.dto.NotificationStatusResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -16,18 +20,17 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.util.List;
 import java.util.UUID;
 
-
 @RestController
 @RequestMapping("/api/v1/notifications")
 public class NotificationController {
 
     private final IngressNotificationUseCase ingressNotificationUseCase;
     private final NotificationRepository notificationRepository;
-    private final com.hub.notification.infrastructure.persistence.JpaDispatchAttemptRepository jpaDispatchAttemptRepository;
+    private final JpaDispatchAttemptRepository jpaDispatchAttemptRepository;
 
     public NotificationController(IngressNotificationUseCase ingressNotificationUseCase,
                                   NotificationRepository notificationRepository,
-                                  com.hub.notification.infrastructure.persistence.JpaDispatchAttemptRepository jpaDispatchAttemptRepository) {
+                                  JpaDispatchAttemptRepository jpaDispatchAttemptRepository) {
         this.ingressNotificationUseCase = ingressNotificationUseCase;
         this.notificationRepository = notificationRepository;
         this.jpaDispatchAttemptRepository = jpaDispatchAttemptRepository;
@@ -49,34 +52,51 @@ public class NotificationController {
                 request.metadata()
         );
 
-        // Ingesta transaccional con control atómico de idempotencia concurrente
-        UUID notificationId = ingressNotificationUseCase.ingress(notification, idempotencyKey);
+        // NFR-05: Inyectar traceId (uuid) e idempotencyKey en el MDC del hilo HTTP
+        // El MdcTaskDecorator los copiará al hilo worker antes de iniciar el despacho
+        MDC.put("traceId", notification.getId().toString());
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            MDC.put("idempotencyKey", idempotencyKey);
+        }
 
-        // Recuperamos la notificación guardada (ya sea la nueva o la ganadora concurrente)
-        Notification processedNotification = notificationRepository.findById(notificationId)
-                .orElseThrow(() -> new IllegalStateException("Notification not found after ingress operation: " + notificationId));
+        try {
+            // Ingesta transaccional con control atómico de idempotencia concurrente
+            UUID notificationId = ingressNotificationUseCase.ingress(notification, idempotencyKey);
 
-        // Construcción HATEOAS del enlace de consulta de estado
-        String statusUrl = ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/api/v1/notifications/{id}")
-                .buildAndExpand(processedNotification.getId())
-                .toUriString();
+            // Recuperamos la notificación guardada (ya sea la nueva o la ganadora concurrente)
+            Notification processedNotification = notificationRepository.findById(notificationId)
+                    .orElseThrow(() -> new IllegalStateException("Notification not found after ingress operation: " + notificationId));
 
-        NotificationResponse response = new NotificationResponse(
-                processedNotification.getId(),
-                processedNotification.getRecipient(),
-                processedNotification.getPriority(),
-                processedNotification.getChannel(),
-                processedNotification.getStatus(),
-                statusUrl,
-                processedNotification.getCreatedAt()
-        );
+            // Actualiza traceId con el UUID real (puede diferir si hubo colisión de idempotencia)
+            MDC.put("traceId", processedNotification.getId().toString());
 
-        return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
+            // Construcción HATEOAS del enlace de consulta de estado
+            String statusUrl = ServletUriComponentsBuilder.fromCurrentContextPath()
+                    .path("/api/v1/notifications/{id}")
+                    .buildAndExpand(processedNotification.getId())
+                    .toUriString();
+
+            NotificationResponse response = new NotificationResponse(
+                    processedNotification.getId(),
+                    processedNotification.getRecipient(),
+                    processedNotification.getChannel().name(),
+                    processedNotification.getSubject(),
+                    processedNotification.getBody(),
+                    processedNotification.getPriority().name(),
+                    processedNotification.getMetadata(),
+                    statusUrl
+            );
+
+            return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
+        } finally {
+            // Limpiamos el MDC al finalizar el hilo HTTP para evitar fugas de contexto en thread pools
+            MDC.remove("traceId");
+            MDC.remove("idempotencyKey");
+        }
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<com.hub.notification.infrastructure.web.dto.NotificationStatusResponse> getNotificationStatus(
+    public ResponseEntity<NotificationStatusResponse> getNotificationStatus(
             @PathVariable("id") UUID id,
             HttpServletRequest httpRequest) {
 
@@ -86,8 +106,8 @@ public class NotificationController {
         List<com.hub.notification.infrastructure.persistence.DispatchAttemptEntity> attempts =
                 jpaDispatchAttemptRepository.findByNotificationIdOrderByAttemptNumberAsc(id);
 
-        List<com.hub.notification.infrastructure.web.dto.DispatchAttemptDto> dispatches = attempts.stream()
-                .map(a -> new com.hub.notification.infrastructure.web.dto.DispatchAttemptDto(
+        List<DispatchAttemptDto> dispatches = attempts.stream()
+                .map(a -> new DispatchAttemptDto(
                         a.getId(),
                         a.getAttemptNumber(),
                         a.getStatus(),
@@ -96,22 +116,20 @@ public class NotificationController {
                 ))
                 .toList();
 
-        com.hub.notification.infrastructure.web.dto.NotificationStatusResponse response = 
-                new com.hub.notification.infrastructure.web.dto.NotificationStatusResponse(
-                        notification.getId(),
-                        notification.getRecipient(),
-                        notification.getSubject(),
-                        notification.getBody(),
-                        notification.getPriority(),
-                        notification.getChannel(),
-                        notification.getStatus(),
-                        notification.getCurrentAttempts(),
-                        notification.getCreatedAt(),
-                        notification.getUpdatedAt(),
-                        dispatches
-                );
+        NotificationStatusResponse response = new NotificationStatusResponse(
+                notification.getId(),
+                notification.getRecipient(),
+                notification.getSubject(),
+                notification.getBody(),
+                notification.getPriority(),
+                notification.getChannel(),
+                notification.getStatus(),
+                notification.getCurrentAttempts(),
+                notification.getCreatedAt(),
+                notification.getUpdatedAt(),
+                dispatches
+        );
 
         return ResponseEntity.ok(response);
     }
 }
-
