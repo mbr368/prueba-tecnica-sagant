@@ -12,6 +12,7 @@ Para preservar la limpieza del historial del repositorio, **todo cambio exclusiv
     git checkout -b docs/readme-observability
     ```
 *   **Commit Message:** De igual forma, los commits deben seguir la convención `docs: <mensaje>`.
+*   **Evaluación Integral:** Cada tarea o solicitud de modificación en la documentación exige una evaluación completa del código y la documentación existente. Cualquier cambio, impacto o ajuste necesario detectado en esta evaluación debe quedar obligatoriamente plasmado como un nuevo requerimiento dentro de este documento (`docs/prd-doc-guide.md`) antes de su ejecución.
 
 ## 3. Especificaciones para la Sección "Observabilidad"
 El archivo `README.md` debe expandirse para incluir toda la información relacionada con el monitoreo, la salud y la trazabilidad del sistema. Deben incluirse explícitamente los siguientes apartados:
