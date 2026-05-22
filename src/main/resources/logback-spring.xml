@@ -30,8 +30,8 @@
             <includeContext>false</includeContext>
         </encoder>
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-            <!-- Daily rolling with size limit, compressing old history files to .gz -->
-            <fileNamePattern>${LOG_PATH}/infra-info-%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <!-- Daily rolling with size limit, stored as plain text (compression via external logrotate after day 15) -->
+            <fileNamePattern>${LOG_PATH}/infra-info-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
             <!-- Max 25MB per file active -->
             <maxFileSize>25MB</maxFileSize>
             <!-- Physical retention of 30 days -->
@@ -51,8 +51,8 @@
             <includeContext>false</includeContext>
         </encoder>
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-            <!-- Rolling every 12 hours with size limit, compressing historical files to .gz -->
-            <fileNamePattern>${LOG_PATH}/notification-audit-%d{yyyy-MM-dd_HH}.%i.log.gz</fileNamePattern>
+            <!-- Rolling every 12 hours with size limit, stored as plain text (compression via external logrotate after day 10) -->
+            <fileNamePattern>${LOG_PATH}/notification-audit-%d{yyyy-MM-dd_HH}.%i.log</fileNamePattern>
             <!-- Max 50MB per file active -->
             <maxFileSize>50MB</maxFileSize>
             <!-- Physical retention of 20 days -->
