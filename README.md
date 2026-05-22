@@ -75,6 +75,31 @@ El reporte de cobertura de JaCoCo se generará en: `target/site/jacoco/index.htm
 
 ---
 
+## 📊 Observabilidad y Monitoreo
+
+Este proyecto incorpora una capa de observabilidad completa que permite monitorear su salud, métricas y trazabilidad en tiempo real.
+
+### 1. Estado de Salud del Servicio (Spring Boot Actuator)
+Para comprobar rápidamente si la aplicación principal y sus dependencias (como la base de datos PostgreSQL) están operativas, podés consultar el endpoint de salud de Actuator:
+*   **URL:** `http://localhost:8080/actuator/health`
+
+### 2. Métricas Custom y Prometheus
+El sistema expone métricas tanto estándar de la JVM como custom del negocio (usando `Micrometer` a través de `MetricsService`), las cuales son recolectadas automáticamente.
+*   **Endpoint de raspado (Scrape):** `http://localhost:8080/actuator/prometheus`
+*   **Consola de Prometheus:** El servidor de recolección temporal está accesible en `http://localhost:9090`.
+
+### 3. Trazabilidad Asincrónica y Logs (Loki + Promtail)
+El rastro de una notificación no se pierde cuando cruza fronteras de hilos. Un `traceId` único es generado (`SLF4J MDC`) apenas la petición entra al Ingress API y es propagado hacia el *Thread Pool* asincrónico mediante un `TaskDecorator`.
+*   La aplicación emite todos sus logs en formato JSON directamente a la consola.
+*   **Promtail** los recolecta e indexa automáticamente en **Grafana Loki**.
+
+### 4. Acceso Visual a Dashboards (Grafana)
+Para visualizar todo el estado operativo y buscar logs de manera amigable sin ingresar a los contenedores:
+*   **URL de Acceso:** `http://localhost:3000`
+*   Desde allí, seleccioná la fuente de datos (Loki) en la pestaña *Explore* y buscá cualquier correlación en tiempo real filtrando por `traceId`.
+
+---
+
 ## 📚 Documentación de Endpoints (API)
 
 Todas las peticiones a la API deben incluir el header de seguridad:
