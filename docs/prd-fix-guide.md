@@ -39,6 +39,7 @@ Los fixes que siguen se numeran desde el **06** para mantener la secuencia.
 | 12 | `fix/12-notification-entity-retry-fields` | 🔴 Alto | `NotificationEntity.java`, `Notification.java`, `NotificationRepositoryAdapter.java` | §6 DDL |
 | 13 | `fix/13-idempotency-entity-field-name` | 🟡 Bajo | `IdempotencyEntity.java` | §6 DDL |
 | 14 | `fix/14-test-coverage-jacoco` | 🟠 Medio | `pom.xml`, `src/test/` | §5.1 |
+| 19 | `fix/19-promtail-log-types` | 🟡 Bajo | `promtail-config.yml` | NFR-03 |
 
 ---
 
@@ -1447,4 +1448,46 @@ git commit -m "feat(infra): add Mailhog to docker-compose and configure SMTP for
 ```bash
 git checkout develop
 git merge --no-ff fix/18-mailhog-docker -m "merge: fix/18-mailhog-docker into develop"
+```
+
+---
+
+## Fix 19. [X] Segmentación Semántica de Logs en Promtail
+
+### Evidencia del gap
+
+El README original indicaba que el evaluador debía utilizar filtrados por nombre de archivo o expresiones regulares en LogQL para separar el tráfico de infraestructura del de auditoría de negocio. Esto violaba el principio de observabilidad proactiva, donde la herramienta de ingesta debería ser la responsable de clasificar los datos de entrada para facilitar la vida del consumidor (Grafana).
+
+### Archivos a modificar
+
+1. `docker/promtail/promtail-config.yml`
+
+---
+
+### Pasos Detallados
+
+#### 1. Crear y moverse a la rama
+
+```bash
+git checkout develop
+git pull origin develop
+git checkout -b fix/19-promtail-log-types
+```
+
+#### 2. Separar los Scrape Jobs en Promtail
+
+Modificar el archivo `promtail-config.yml` para tener dos `job_name` distintos que agreguen la etiqueta estática `log_type` (`infra` o `audit`) dependiendo de la ruta del archivo `.log` que estén consumiendo.
+
+#### 3. Registrar los cambios (Commit)
+
+```bash
+git add docker/promtail/promtail-config.yml
+git commit -m "fix(infra): configure Promtail to explicitly label log_type for easier filtering"
+```
+
+#### 4. Integrar a Develop
+
+```bash
+git checkout develop
+git merge --no-ff fix/19-promtail-log-types -m "merge: fix/19-promtail-log-types into develop"
 ```
