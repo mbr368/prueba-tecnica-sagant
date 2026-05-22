@@ -43,3 +43,28 @@ El evaluador no debería tener que buscar en los archivos de Docker cómo accede
    - Consola de Prometheus
    - Dashboard de Grafana
 3. La implementación de estos cambios se realizó obligatoriamente en una rama con prefijo `docs/`.
+
+---
+
+## 5. Reestructuración de la Guía de Fixes (`prd-fix-guide.md`)
+Además de las actualizaciones al README, este PRD estipula una reestructuración obligatoria del archivo `docs/prd-fix-guide.md` para mejorar su legibilidad como documento histórico.
+
+### 5.1. Reordenamiento Estructural
+Actualmente, la guía de fixes puede tener una estructura mixta. Debe ser reorganizada estrictamente en dos grandes bloques:
+
+**Bloque 1: Resumen e Histórico (Al principio del documento)**
+Toda la información de alto nivel debe moverse a la parte superior del archivo. Esto incluye:
+1. **Estado actual de ramas** (Branching model y convenciones).
+2. **Tabla de resumen completa** (El listado consolidado de todos los hallazgos y su estado de fix).
+3. **Verificado como correcto** (El listado de requerimientos del PRD original que no requirieron fix porque estaban bien implementados).
+
+El objetivo de este bloque es que cualquier desarrollador o auditor pueda abrir el archivo y entender el estado global del proyecto en los primeros segundos de lectura, usándolo como un log histórico de auditoría.
+
+**Bloque 2: Detalle de Fixes (Al final del documento)**
+A continuación del Bloque 1, se deben ubicar secuencialmente todas las descripciones profundas de cada fix (desde el Fix 01 hasta el Fix 17 actual). 
+*   **Contenido:** Cada fix debe mantener su "Evidencia del gap", "Archivos a modificar", y "Pasos Detallados" con los comandos de Git.
+
+### 5.2. Criterios de Aceptación de la Reestructuración
+1. El archivo `prd-fix-guide.md` comienza directamente con la "Tabla de resumen completa" y demás resúmenes históricos.
+2. Los detalles paso a paso de los Fixes están ubicados exclusivamente en la mitad inferior del documento.
+3. El orden cronológico de los Fixes (01 al 17) se mantiene intacto.
