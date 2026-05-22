@@ -119,7 +119,7 @@ public class AsyncNotificationDispatcher implements NotificationDispatcher {
 
             // 5. Verificar si se alcanzaron los reintentos máximos
             // Prioridad dinámica: metadata > application.properties (NFR-02)
-            int maxAttempts = notification.getMaxAttempts(retryPolicyConfig.getDefaultMaxAttempts());
+            int maxAttempts = notification.getMaxRetries() != null ? notification.getMaxRetries() : retryPolicyConfig.getDefaultMaxAttempts();
             if (notification.getCurrentAttempts() >= maxAttempts) {
                 log.error("Max retry attempts ({}) reached for notification {}. Marking as FAILED.",
                           maxAttempts, notification.getId());
@@ -128,7 +128,7 @@ public class AsyncNotificationDispatcher implements NotificationDispatcher {
                 updateActiveRetriesMetric();
             } else {
                 // Programar reprogramación no bloqueante (NFR-02: prohibido Thread.sleep)
-                int delaySeconds = notification.getRetryDelaySeconds(retryPolicyConfig.getDefaultDelaySeconds());
+                int delaySeconds = notification.getRetryDelay() != null ? notification.getRetryDelay() : retryPolicyConfig.getDefaultDelaySeconds();
                 LocalDateTime nextRun = LocalDateTime.now().plusSeconds(delaySeconds);
                 Instant runInstant = nextRun.atZone(ZoneId.systemDefault()).toInstant();
 

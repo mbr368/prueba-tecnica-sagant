@@ -44,6 +44,12 @@ public class NotificationEntity {
     @Column(name = "current_attempts", nullable = false)
     private int currentAttempts;
 
+    @Column(name = "max_retries")
+    private Integer maxRetries;
+
+    @Column(name = "retry_delay")
+    private Integer retryDelay;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -55,6 +61,7 @@ public class NotificationEntity {
     public NotificationEntity(UUID id, String recipient, String subject, String body, 
                               Priority priority, Channel channel, Status status, 
                               Map<String, String> metadata, int currentAttempts, 
+                              Integer maxRetries, Integer retryDelay,
                               LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.id = id;
         this.recipient = recipient;
@@ -65,6 +72,8 @@ public class NotificationEntity {
         this.status = status;
         this.metadata = metadata;
         this.currentAttempts = currentAttempts;
+        this.maxRetries = maxRetries;
+        this.retryDelay = retryDelay;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -139,6 +148,22 @@ public class NotificationEntity {
 
     public void setCurrentAttempts(int currentAttempts) {
         this.currentAttempts = currentAttempts;
+    }
+
+    public Integer getMaxRetries() {
+        return maxRetries;
+    }
+
+    public void setMaxRetries(Integer maxRetries) {
+        this.maxRetries = maxRetries;
+    }
+
+    public Integer getRetryDelay() {
+        return retryDelay;
+    }
+
+    public void setRetryDelay(Integer retryDelay) {
+        this.retryDelay = retryDelay;
     }
 
     public LocalDateTime getCreatedAt() {

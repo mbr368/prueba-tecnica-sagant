@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Collections;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
@@ -74,8 +75,10 @@ public class SendersIntegrationTest {
                 Priority.LOW,
                 Channel.LOG,
                 Status.RECEIVED,
-                null,
+                Collections.emptyMap(),
                 0,
+                null,
+                null,
                 null,
                 null
         );
@@ -119,6 +122,8 @@ public class SendersIntegrationTest {
                 metadata,
                 0,
                 null,
+                null,
+                null,
                 null
         );
 
@@ -159,6 +164,8 @@ public class SendersIntegrationTest {
                 metadata,
                 0,
                 null,
+                null,
+                null,
                 null
         );
 
@@ -195,6 +202,8 @@ public class SendersIntegrationTest {
                 Status.RECEIVED,
                 metadata,
                 0,
+                null,
+                null,
                 null,
                 null
         );

@@ -25,12 +25,15 @@ public class Notification {
     private Status status;
     private final Map<String, String> metadata;
     private int currentAttempts;
+    private final Integer maxRetries;
+    private final Integer retryDelay;
     private final LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
     public Notification(UUID id, String recipient, String subject, String body, 
                         Priority priority, Channel channel, Status status, 
                         Map<String, String> metadata, int currentAttempts,
+                        Integer maxRetries, Integer retryDelay,
                         LocalDateTime createdAt, LocalDateTime updatedAt) {
         
         // Asignación de ID por defecto si no se provee
@@ -61,6 +64,23 @@ public class Notification {
         this.status = status != null ? status : Status.RECEIVED;
         this.metadata = metadata != null ? new HashMap<>(metadata) : new HashMap<>();
         this.currentAttempts = currentAttempts;
+        
+        if (maxRetries != null) {
+            this.maxRetries = maxRetries;
+        } else if (this.metadata.containsKey("max_attempts")) {
+            this.maxRetries = Integer.parseInt(this.metadata.get("max_attempts"));
+        } else {
+            this.maxRetries = null;
+        }
+
+        if (retryDelay != null) {
+            this.retryDelay = retryDelay;
+        } else if (this.metadata.containsKey("retry_delay")) {
+            this.retryDelay = Integer.parseInt(this.metadata.get("retry_delay"));
+        } else {
+            this.retryDelay = null;
+        }
+
         this.createdAt = createdAt != null ? createdAt : LocalDateTime.now();
         this.updatedAt = updatedAt != null ? updatedAt : LocalDateTime.now();
 
@@ -71,7 +91,7 @@ public class Notification {
     // Constructor simplificado para la ingesta inicial
     public Notification(String recipient, String subject, String body, 
                         Priority priority, Channel channel, Map<String, String> metadata) {
-        this(null, recipient, subject, body, priority, channel, Status.RECEIVED, metadata, 0, null, null);
+        this(null, recipient, subject, body, priority, channel, Status.RECEIVED, metadata, 0, null, null, null, null);
     }
 
     private void validateNivel2Rules() {
@@ -225,53 +245,11 @@ public class Notification {
         this.updatedAt = LocalDateTime.now();
     }
 
-    /**
-     * Returns the max attempts for this notification.
-     * If metadata contains 'max_attempts', it takes priority (NFR-02 dynamic priority).
-     * Otherwise falls back to the provided default (from application.properties).
-     */
-    public int getMaxAttempts(int configDefault) {
-        String maxAttemptsStr = metadata.get("max_attempts");
-        if (maxAttemptsStr != null) {
-            try {
-                return Integer.parseInt(maxAttemptsStr);
-            } catch (NumberFormatException e) {
-                // Fallback al default
-            }
-        }
-        return configDefault;
+    public Integer getMaxRetries() {
+        return maxRetries;
     }
 
-    /**
-     * @deprecated Use {@link #getMaxAttempts(int)} providing the config default.
-     */
-    @Deprecated
-    public int getMaxAttempts() {
-        return getMaxAttempts(3);
-    }
-
-    /**
-     * Returns the retry delay in seconds for this notification.
-     * If metadata contains 'retry_delay', it takes priority (NFR-02 dynamic priority).
-     * Otherwise falls back to the provided default (from application.properties).
-     */
-    public int getRetryDelaySeconds(int configDefault) {
-        String retryDelayStr = metadata.get("retry_delay");
-        if (retryDelayStr != null) {
-            try {
-                return Integer.parseInt(retryDelayStr);
-            } catch (NumberFormatException e) {
-                // Fallback al default
-            }
-        }
-        return configDefault;
-    }
-
-    /**
-     * @deprecated Use {@link #getRetryDelaySeconds(int)} providing the config default.
-     */
-    @Deprecated
-    public int getRetryDelaySeconds() {
-        return getRetryDelaySeconds(5);
+    public Integer getRetryDelay() {
+        return retryDelay;
     }
 }

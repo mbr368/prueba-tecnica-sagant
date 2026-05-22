@@ -161,12 +161,14 @@ public class AsyncPriorityQueueTest {
                     null,
                     0,
                     null,
+                    null,
+                    null,
                     null
             );
             jpaNotificationRepository.save(new com.hub.notification.infrastructure.persistence.NotificationEntity(
                     notif.getId(), notif.getRecipient(), notif.getSubject(), notif.getBody(),
                     notif.getPriority(), notif.getChannel(), notif.getStatus(), notif.getMetadata(),
-                    notif.getCurrentAttempts(), notif.getCreatedAt(), notif.getUpdatedAt()
+                    notif.getCurrentAttempts(), notif.getMaxRetries(), notif.getRetryDelay(), notif.getCreatedAt(), notif.getUpdatedAt()
             ));
             notificationQueuePort.enqueue(notif);
 
@@ -195,12 +197,14 @@ public class AsyncPriorityQueueTest {
                         null,
                         0,
                         null,
+                        null,
+                        null,
                         null
                 );
                 jpaNotificationRepository.save(new com.hub.notification.infrastructure.persistence.NotificationEntity(
                         queueNotif.getId(), queueNotif.getRecipient(), queueNotif.getSubject(), queueNotif.getBody(),
                         queueNotif.getPriority(), queueNotif.getChannel(), queueNotif.getStatus(), queueNotif.getMetadata(),
-                        queueNotif.getCurrentAttempts(), queueNotif.getCreatedAt(), queueNotif.getUpdatedAt()
+                        queueNotif.getCurrentAttempts(), queueNotif.getMaxRetries(), queueNotif.getRetryDelay(), queueNotif.getCreatedAt(), queueNotif.getUpdatedAt()
                 ));
                 queueItems.add(queueNotif);
             }

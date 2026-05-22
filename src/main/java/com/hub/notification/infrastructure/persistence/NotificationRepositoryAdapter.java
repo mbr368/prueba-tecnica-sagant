@@ -54,6 +54,8 @@ public class NotificationRepositoryAdapter implements NotificationRepository {
                 domain.getStatus(),
                 domain.getMetadata(),
                 domain.getCurrentAttempts(),
+                domain.getMaxRetries(),
+                domain.getRetryDelay(),
                 domain.getCreatedAt(),
                 domain.getUpdatedAt()
         );
@@ -70,6 +72,8 @@ public class NotificationRepositoryAdapter implements NotificationRepository {
                 entity.getStatus(),
                 entity.getMetadata(),
                 entity.getCurrentAttempts(),
+                entity.getMaxRetries(),
+                entity.getRetryDelay(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
         );

@@ -74,6 +74,8 @@ public class CrashRecoveryIntegrationTest {
                 Status.RECEIVED,
                 Collections.emptyMap(),
                 0,
+                null,
+                null,
                 LocalDateTime.now(),
                 LocalDateTime.now()
         );
@@ -91,6 +93,8 @@ public class CrashRecoveryIntegrationTest {
                 Status.PROCESSING,
                 Collections.emptyMap(),
                 0,
+                null,
+                null,
                 LocalDateTime.now(),
                 LocalDateTime.now()
         );
@@ -124,5 +128,41 @@ public class CrashRecoveryIntegrationTest {
         // Verify dispatch attempts are registered
         assertThat(jpaDispatchAttemptRepository.findByNotificationIdOrderByAttemptNumberAsc(orphanId1)).hasSize(1);
         assertThat(jpaDispatchAttemptRepository.findByNotificationIdOrderByAttemptNumberAsc(orphanId2)).hasSize(1);
+    }
+
+    @Test
+    public void testRecoveryWithCustomMaxRetries() {
+        UUID orphanId = UUID.randomUUID();
+        NotificationEntity orphan = new NotificationEntity(
+                orphanId,
+                "OrphanLoggerMaxRetries",
+                "Orphaned max retries",
+                "This message was stuck",
+                Priority.HIGH,
+                Channel.LOG,
+                Status.RECEIVED,
+                Collections.singletonMap("max_attempts", "5"),
+                0,
+                5,
+                null,
+                LocalDateTime.now(),
+                LocalDateTime.now()
+        );
+        jpaNotificationRepository.save(orphan);
+
+        SpringApplication application = new SpringApplication();
+        eventPublisher.publishEvent(new ApplicationReadyEvent(
+                application,
+                new String[]{},
+                (ConfigurableApplicationContext) applicationContext,
+                java.time.Duration.ofSeconds(1)
+        ));
+
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
+            NotificationEntity entity = jpaNotificationRepository.findById(orphanId).orElse(null);
+            assertThat(entity).isNotNull();
+            assertThat(entity.getStatus()).isEqualTo(Status.SENT);
+            assertThat(entity.getMaxRetries()).isEqualTo(5);
+        });
     }
 }
