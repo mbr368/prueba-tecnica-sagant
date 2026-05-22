@@ -46,8 +46,7 @@ class NotificationTest {
     void testServiceFormat() {
         Map<String, String> meta = new HashMap<>();
         meta.put("service", "WHATSAPP");
-        meta.put("apikey", "key");
-        meta.put("url", "http://valid-url.com");
+        meta.put("apikey", "test-key");
         Notification notif = new Notification("http://valid-url.com", "Subject", "Body", Priority.MEDIUM, Channel.SERVICE, meta);
         assertThat(notif.getRecipient()).isEqualTo("http://valid-url.com");
         
@@ -84,12 +83,6 @@ class NotificationTest {
         metaNullKey.remove("apikey");
         assertThrows(InvalidNotificationMetadataException.class, () -> 
             new Notification("http://valid-url.com", "Subject", "Body", Priority.MEDIUM, Channel.SERVICE, metaNullKey));
-            
-        // Validation: Null Url
-        Map<String, String> metaNullUrl = new HashMap<>(meta);
-        metaNullUrl.remove("url");
-        assertThrows(InvalidNotificationMetadataException.class, () -> 
-            new Notification("http://valid-url.com", "Subject", "Body", Priority.MEDIUM, Channel.SERVICE, metaNullUrl));
     }
     
     @Test

@@ -114,9 +114,9 @@ Si quieres probar que el sistema reintenta los envíos cuando un proveedor exter
     "metadata": {
       "status": "FAIL",
       "service": "WHATSAPP",
-      "apikey": "sk_test_12345",
-      "url": "http://localhost:8080/api/v1/webhook"
+      "apikey": "token_secreto_whatsapp"
     }
+  }'
 ```
 
 * **Respuesta Exitosa (`202 Accepted`):**
@@ -222,7 +222,7 @@ Guardar API Keys en texto plano es inaceptable, pero hashearlos con `BCrypt` int
 ### 5. Validación Dividida (Bicapa)
 Para no ensuciar el Dominio con dependencias del framework, implementamos dos capas de defensa:
 *   **Defensa Sintáctica:** Se usaron Java Records inmutables junto con anotaciones estándar de Jakarta (`@NotBlank`, `@Pattern`) en la capa `REST` para rechazar estructuras inválidas o vacías al milisegundo, actuando como escudo.
-*   **Defensa Semántica:** Las condiciones de negocio cruzadas (ej: "si canal es SERVICE debe haber una URL en metadata") viven en los constructores de las Entidades, levantando excepciones personalizadas del dominio que se traducen mágicamente al cliente en formato JSON estándar (RFC 7807) a través de un `@RestControllerAdvice`.
+*   **Defensa Semántica:** Las condiciones de negocio cruzadas (ej: "si canal es SERVICE debe haber un apikey en metadata") viven en los constructores de las Entidades, levantando excepciones personalizadas del dominio que se traducen mágicamente al cliente en formato JSON estándar (RFC 7807) a través de un `@RestControllerAdvice`.
 
 ### 6. Despacho por Prioridades Dinámicas
 Implementamos una `PriorityBlockingQueue` interna. Un mensaje de prioridad `HIGH` siempre se colará adelante en el pool de hilos de un mensaje de prioridad `LOW` que haya llegado antes, garantizando la fluidez de las alertas vitales.

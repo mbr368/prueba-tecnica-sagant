@@ -140,7 +140,6 @@ class IngressIntegrationTest {
         Map<String, String> metadata = new HashMap<>();
         metadata.put("service", "TELEGRAM");
         metadata.put("apikey", "botTokenSecret123");
-        metadata.put("url", "https://api.telegram.org/bot123/sendMessage");
 
         NotificationRequest request = new NotificationRequest(
                 "https://api.telegram.org/bot123/sendMessage",
@@ -203,7 +202,6 @@ class IngressIntegrationTest {
         Map<String, String> metadata = new HashMap<>();
         metadata.put("service", "SLACK"); // Solo admite TELEGRAM o WHATSAPP en mayúsculas
         metadata.put("apikey", "xyz");
-        metadata.put("url", "https://api.telegram.org");
 
         NotificationRequest request = new NotificationRequest(
                 "https://api.telegram.org",
