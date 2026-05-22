@@ -109,13 +109,12 @@ class IngressIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.id").exists())
+                .andExpect(jsonPath("$.uuid").exists())
                 .andExpect(jsonPath("$.recipient").value("SystemAuditLogger"))
                 .andExpect(jsonPath("$.priority").value("MEDIUM"))
                 .andExpect(jsonPath("$.channel").value("LOG"))
-                .andExpect(jsonPath("$.status").value("RECEIVED"))
-                .andExpect(jsonPath("$.statusUrl", containsString("/api/v1/notifications/")))
-                .andExpect(jsonPath("$.createdAt").exists());
+                .andExpect(jsonPath("$.subject").value("Disk space warning"))
+                .andExpect(jsonPath("$.statusUrl", containsString("/api/v1/notifications/")));
     }
 
     @Test
@@ -290,10 +289,10 @@ class IngressIntegrationTest {
                 NotificationResponse.class
         );
 
-        mockMvc.perform(get("/api/v1/notifications/" + response.id())
+        mockMvc.perform(get("/api/v1/notifications/" + response.uuid())
                 .header("X-API-KEY", NOTIFICATION_RAW_KEY))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(response.id().toString()))
+                .andExpect(jsonPath("$.id").value(response.uuid().toString()))
                 .andExpect(jsonPath("$.recipient").value("user@example.com"))
                 .andExpect(jsonPath("$.status", org.hamcrest.Matchers.anyOf(
                         org.hamcrest.Matchers.is("RECEIVED"),
@@ -355,7 +354,7 @@ class IngressIntegrationTest {
                 NotificationResponse.class
         );
 
-        assertEquals(response1.id(), response2.id(), "Ambas peticiones secuenciales deben retornar el mismo UUID");
+        assertEquals(response1.uuid(), response2.uuid(), "Ambas peticiones secuenciales deben retornar el mismo UUID");
         assertEquals(1, jpaNotificationRepository.count(), "La base de datos debe contener exactamente 1 notificación física");
         assertEquals(1, jpaIdempotencyRepository.count(), "La base de datos debe contener exactamente 1 llave de idempotencia registrada");
     }
@@ -412,8 +411,8 @@ class IngressIntegrationTest {
                     result.getResponse().getContentAsString(),
                     NotificationResponse.class
             );
-            assertNotNull(response.id());
-            returnedIds.add(response.id());
+            assertNotNull(response.uuid());
+            returnedIds.add(response.uuid());
         }
 
         // Criterio de Aceptación Crucial:
