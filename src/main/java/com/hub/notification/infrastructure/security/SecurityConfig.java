@@ -53,7 +53,9 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Actuator observability endpoints (NFR-12) are open for scraping
                 .requestMatchers("/actuator/**").permitAll()
-                // Testing webhook endpoint for development and testing
+                // Test webhook endpoint - only active in 'dev'/'test' profiles (see TestWebhookController @Profile)
+                // Intentionally public to facilitate integration testing without API Key overhead.
+                // SPRING_PROFILES_ACTIVE=dev activates it in Docker (docker-compose.yml).
                 .requestMatchers("/api/v1/webhook/**").permitAll()
                 // API key creation restricted strictly to ADMIN (RF-03)
                 .requestMatchers("/api/v1/apikeys").hasRole("ADMIN")
