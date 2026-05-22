@@ -97,10 +97,10 @@ class IngressIntegrationTest {
     void whenIngestValidLogNotification_shouldReturn202AcceptedWithHateoas() throws Exception {
         NotificationRequest request = new NotificationRequest(
                 "SystemAuditLogger",
+                "LOG",
                 "Disk space warning",
                 "Disk /dev/sda1 utilization is at 92%",
-                Priority.MEDIUM,
-                Channel.LOG,
+                "MEDIUM",
                 Collections.emptyMap()
         );
 
@@ -121,10 +121,10 @@ class IngressIntegrationTest {
     void whenIngestValidEmailNotification_shouldReturn202Accepted() throws Exception {
         NotificationRequest request = new NotificationRequest(
                 "john.doe@example.com",
+                "EMAIL",
                 "Action Required",
                 "Please verify your email address",
-                Priority.HIGH,
-                Channel.EMAIL,
+                "HIGH",
                 Collections.emptyMap()
         );
 
@@ -144,10 +144,10 @@ class IngressIntegrationTest {
 
         NotificationRequest request = new NotificationRequest(
                 "https://api.telegram.org/bot123/sendMessage",
+                "SERVICE",
                 "System Alert",
                 "CPU usage exceeded 95%",
-                Priority.HIGH,
-                Channel.SERVICE,
+                "HIGH",
                 metadata
         );
 
@@ -162,10 +162,10 @@ class IngressIntegrationTest {
     void whenIngestInvalidEmailFormat_shouldReturn400BadRequestNivel2() throws Exception {
         NotificationRequest request = new NotificationRequest(
                 "invalid_email_format",
+                "EMAIL",
                 "Subject",
                 "Body content",
-                Priority.MEDIUM,
-                Channel.EMAIL,
+                "MEDIUM",
                 Collections.emptyMap()
         );
 
@@ -182,10 +182,10 @@ class IngressIntegrationTest {
     void whenIngestServiceNotificationMissingMetadata_shouldReturn400BadRequestNivel2() throws Exception {
         NotificationRequest request = new NotificationRequest(
                 "https://api.telegram.org/bot123",
+                "SERVICE",
                 "Subject",
                 "Body content",
-                Priority.MEDIUM,
-                Channel.SERVICE,
+                "MEDIUM",
                 Collections.emptyMap()
         );
 
@@ -207,10 +207,10 @@ class IngressIntegrationTest {
 
         NotificationRequest request = new NotificationRequest(
                 "https://api.telegram.org",
+                "SERVICE",
                 "Subject",
                 "Body",
-                Priority.LOW,
-                Channel.SERVICE,
+                "LOW",
                 metadata
         );
 
@@ -229,10 +229,10 @@ class IngressIntegrationTest {
 
         NotificationRequest request = new NotificationRequest(
                 "john@example.com",
+                "EMAIL",
                 "Subject",
                 "Body",
-                Priority.LOW,
-                Channel.EMAIL,
+                "LOW",
                 metadata
         );
 
@@ -263,17 +263,17 @@ class IngressIntegrationTest {
                 .content(jsonPayload))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Validación fallida (Nivel 1)"))
-                .andExpect(jsonPath("$.invalid_fields", containsString("Priority is mandatory")));
+                .andExpect(jsonPath("$.invalid_fields", containsString("La prioridad ('priority') es obligatoria")));
     }
 
     @Test
     void whenGetExistingNotificationStatus_shouldReturn200Ok() throws Exception {
         NotificationRequest request = new NotificationRequest(
                 "user@example.com",
+                "EMAIL",
                 "Title",
                 "Body",
-                Priority.LOW,
-                Channel.EMAIL,
+                "LOW",
                 Collections.emptyMap()
         );
 
@@ -317,10 +317,10 @@ class IngressIntegrationTest {
     void whenPostMultipleTimesWithSameIdempotencyKeySequentially_shouldReturnSameResponse() throws Exception {
         NotificationRequest request = new NotificationRequest(
                 "user@example.com",
+                "EMAIL",
                 "Subject",
                 "Body",
-                Priority.LOW,
-                Channel.EMAIL,
+                "LOW",
                 Collections.emptyMap()
         );
 
@@ -363,10 +363,10 @@ class IngressIntegrationTest {
     void whenConcurrentRequestsWithSameIdempotencyKeyCollides_shouldPreventDuplicatesAndReturnSameResponse() throws Exception {
         NotificationRequest request = new NotificationRequest(
                 "user.concurrent@example.com",
+                "EMAIL",
                 "Concurrent Alert",
                 "System stress test",
-                Priority.HIGH,
-                Channel.EMAIL,
+                "HIGH",
                 Collections.emptyMap()
         );
 
