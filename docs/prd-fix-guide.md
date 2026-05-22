@@ -1220,6 +1220,7 @@ Exigir `metadata -> url` es una redundancia arquitectónica. **El código no deb
 3. `src/test/java/com/hub/notification/SendersIntegrationTest.java`
 4. `src/test/java/com/hub/notification/IngressIntegrationTest.java`
 5. `src/test/java/com/hub/notification/NotificationHubIntegrationTest.java`
+6. `README.md`
 
 ---
 
@@ -1269,19 +1270,112 @@ Asegúrate de que no quede ninguna referencia estática a `"url"` (en el context
 mvn clean test
 ```
 
-#### 6. Registrar los cambios (Commit)
+#### 6. Actualizar Documentación (`README.md`)
+
+Abre el archivo `README.md` y revisa las secciones donde se expone la documentación de la API (ejemplos cURL o estructuras JSON). Asegúrate de que los ejemplos para el canal `SERVICE` ya no muestren ni soliciten la llave `"url"` dentro de `"metadata"`.
+
+#### 7. Registrar los cambios (Commit)
 
 Agrega todos los archivos modificados y registra el commit:
 
 ```bash
 git add src/main/java/com/hub/notification/domain/Notification.java
 git add src/test/
+git add README.md
 git commit -m "fix(domain): remove redundant 'url' from metadata, relying solely on 'recipient'"
 ```
 
-#### 7. Integrar a Develop
+#### 8. Integrar a Develop
 
 ```bash
 git checkout develop
 git merge --no-ff fix/16-metadata-url-removal -m "merge: fix/16-metadata-url-removal into develop"
+```
+
+---
+
+## Fix 17. [ ] Implementación de Mailhog para el Canal EMAIL
+
+### Evidencia del gap
+
+De acuerdo a las necesidades de testing local, el canal de notificaciones `EMAIL` debe utilizar el servicio de prueba llamado **Mailhog** para interceptar y validar los envíos sin generar SPAM real, permitiendo además una interfaz web gráfica para la evaluación de los correos enviados. Actualmente no hay un servidor de correo local implementado en el entorno de desarrollo.
+
+### Archivos a modificar
+
+1. `docker-compose.yml`
+2. `src/main/resources/application.properties` (o perfiles dev)
+3. `src/test/java/com/hub/notification/NotificationHubIntegrationTest.java` (y/o base de integración)
+4. `README.md`
+
+---
+
+### Pasos Detallados (Agrupados por Dominio)
+
+#### 1. Crear y moverse a la rama
+
+```bash
+git checkout develop
+git pull origin develop
+git checkout -b fix/17-mailhog-integration
+```
+
+#### 2. Cambio 1: Infraestructura y Configuración (Docker y Spring Boot)
+
+*   Abre `docker-compose.yml` y agrega el servicio de Mailhog:
+    ```yaml
+      mailhog:
+        image: mailhog/mailhog:v1.0.1
+        ports:
+          - "1025:1025" # Servidor SMTP
+          - "8025:8025" # Interfaz Web
+    ```
+*   Abre `src/main/resources/application.properties` y configura las propiedades de correo (si no existe, puedes crear `application-dev.properties` o sobreescribirlo allí):
+    ```properties
+    spring.mail.host=localhost
+    spring.mail.port=1025
+    spring.mail.username=
+    spring.mail.password=
+    spring.mail.properties.mail.smtp.auth=false
+    spring.mail.properties.mail.smtp.starttls.enable=false
+    ```
+
+Genera el primer commit estructural:
+```bash
+git add docker-compose.yml src/main/resources/
+git commit -m "feat(infra): integrate Mailhog SMTP into docker-compose and spring application properties"
+```
+
+#### 3. Cambio 2: Integración en los Tests Automatizados
+
+*   Abre el entorno de test (`NotificationHubIntegrationTest.java` o la clase base de Testcontainers) e instancia un contenedor dinámico para Mailhog usando la librería de Testcontainers (GenericContainer), asegurando que los puertos dinámicos del contenedor mapeen correctamente a las propiedades de Spring (`spring.mail.host` y `spring.mail.port`).
+*   Configura el contenedor de Mailhog para exponer el puerto `1025`. En el bloque estático de Testcontainers, extrae el puerto mapeado mediante `mailhogContainer.getMappedPort(1025)` e inyéctalo en el registry de propiedades con `registry.add("spring.mail.port", () -> ...)`.
+
+Verifica que las pruebas compilan y pasan:
+```bash
+mvn clean test
+```
+
+Genera el segundo commit para tests:
+```bash
+git add src/test/
+git commit -m "test(email): configure Testcontainers to spin up Mailhog dynamically for integration tests"
+```
+
+#### 4. Cambio 3: Actualización de la Documentación
+
+*   Modifica el archivo `README.md`. 
+*   En la sección de testing local o "Levantar el proyecto", agrega una nota indicando que al correr `docker-compose up -d` se levantará Mailhog automáticamente.
+*   Explica al evaluador que puede visualizar los correos electrónicos interceptados ingresando a la interfaz gráfica en su navegador a través de `http://localhost:8025`.
+
+Genera el tercer commit para docs:
+```bash
+git add README.md
+git commit -m "docs(readme): add Mailhog UI instructions and SMTP configuration notes"
+```
+
+#### 5. Integrar a Develop
+
+```bash
+git checkout develop
+git merge --no-ff fix/17-mailhog-integration -m "merge: fix/17-mailhog-integration into develop"
 ```
