@@ -101,7 +101,8 @@ Para visualizar el estado operativo, buscar logs de manera amigable o interactua
 3.  **Exploración de Logs:**
     *   Dirigite al menú lateral izquierdo y seleccioná el ícono de la brújula (**Explore**).
     *   En el selector superior, elegí la fuente de datos **Loki**.
-    *   En el campo de "Log browser", ingresá una query como `{container_name="notification-hub-app"}` para ver todos los logs del servicio, o `{container_name="notification-hub-app"} |= "tu-trace-id-aqui"` para rastrear una ejecución específica.
+    *   **Filtrado Sencillo (Log Type):** He configurado Promtail para etiquetar automáticamente los flujos. Si despliegas el menú de "Label filters", podrás elegir la etiqueta `log_type` y seleccionar `infra` (para ver logs de Spring/Base de datos) o `audit` (para aislar exclusivamente el rastro de las notificaciones de negocio).
+    *   En el campo de "Log browser", también podés ingresar una query como `{container_name="notification-hub-app"} |= "tu-trace-id-aqui"` para rastrear la vida de una petición específica a través de todos los hilos, combinando tanto logs de infraestructura como de auditoría en la misma vista.
 4.  **Exploración de Métricas:** De la misma manera, en **Explore**, puedes seleccionar la fuente de datos **Prometheus** e ingresar métricas como `system_cpu_usage` o aquellas métricas custom de notificaciones que he desarrollado para observar su comportamiento.
 
 ---

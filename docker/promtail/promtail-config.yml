@@ -9,14 +9,39 @@ clients:
   - url: http://loki:3100/loki/api/v1/push
 
 scrape_configs:
-  - job_name: notification-hub-logs
+  - job_name: notification-hub-infra
     static_configs:
       - targets:
           - localhost
         labels:
           job: notification-hub
           env: dev
-          __path__: /var/log/notification-hub/*.log
+          log_type: infra
+          __path__: /var/log/notification-hub/infra-info-*.log
+    pipeline_stages:
+      - json:
+          expressions:
+            level: level
+            logger: logger_name
+            thread: thread_name
+            message: message
+            traceId: traceId
+            app: app
+      - labels:
+          level:
+          logger:
+          traceId:
+          app:
+
+  - job_name: notification-hub-audit
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: notification-hub
+          env: dev
+          log_type: audit
+          __path__: /var/log/notification-hub/notification-audit-*.log
     pipeline_stages:
       - json:
           expressions:
