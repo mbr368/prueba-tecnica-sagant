@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!-- Include default spring boot packaging logback rules -->
+    <include resource="org/springframework/boot/logging/logback/defaults.xml" />
+
+    <!-- Application Properties -->
+    <property name="LOG_PATH" value="logs" />
+    <property name="APP_NAME" value="notification-hub" />
+    <property name="ENV_NAME" value="dev" />
+
+    <!-- ================================================================= -->
+    <!-- FLOW A: Console Structured JSON Appender                          -->
+    <!-- ================================================================= -->
+    <appender name="CONSOLE_JSON" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <customFields>{"app":"${APP_NAME}","env":"${ENV_NAME}"}</customFields>
+            <includeMdc>true</includeMdc>
+            <includeContext>false</includeContext>
+        </encoder>
+    </appender>
+
+    <!-- ================================================================= -->
+    <!-- FLOW A: Infrastructure Rolling File Appender (JSON)               -->
+    <!-- ================================================================= -->
+    <appender name="FILE_INFRA_JSON" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/infra-info.log</file>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <customFields>{"app":"${APP_NAME}","env":"${ENV_NAME}"}</customFields>
+            <includeMdc>true</includeMdc>
+            <includeContext>false</includeContext>
+        </encoder>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <!-- Daily rolling with size limit, compressing old history files to .gz -->
+            <fileNamePattern>${LOG_PATH}/infra-info-%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <!-- Max 25MB per file active -->
+            <maxFileSize>25MB</maxFileSize>
+            <!-- Physical retention of 30 days -->
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>1GB</totalSizeCap>
+        </rollingPolicy>
+    </appender>
+
+    <!-- ================================================================= -->
+    <!-- FLOW B: Notification Dispatch Audit Rolling File Appender (JSON)  -->
+    <!-- ================================================================= -->
+    <appender name="FILE_AUDIT_JSON" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/notification-audit.log</file>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <customFields>{"app":"${APP_NAME}","env":"${ENV_NAME}"}</customFields>
+            <includeMdc>true</includeMdc>
+            <includeContext>false</includeContext>
+        </encoder>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <!-- Rolling every 12 hours with size limit, compressing historical files to .gz -->
+            <fileNamePattern>${LOG_PATH}/notification-audit-%d{yyyy-MM-dd_HH}.%i.log.gz</fileNamePattern>
+            <!-- Max 50MB per file active -->
+            <maxFileSize>50MB</maxFileSize>
+            <!-- Physical retention of 20 days -->
+            <maxHistory>40</maxHistory> <!-- 20 days * 2 rollings/day = 40 history periods -->
+            <totalSizeCap>2GB</totalSizeCap>
+        </rollingPolicy>
+    </appender>
+
+    <!-- ================================================================= -->
+    <!-- Loggers & Additivity Isolation                                    -->
+    <!-- ================================================================= -->
+    
+    <!-- Isolated Dispatch Audit Logger (Flow B) -->
+    <!-- Setting additivity="false" guarantees audit logs won't spill into Flow A -->
+    <logger name="notification.dispatch.audit" level="INFO" additivity="false">
+        <appender-ref ref="FILE_AUDIT_JSON" />
+    </logger>
+
+    <!-- Root Logger (Flow A) -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE_JSON" />
+        <appender-ref ref="FILE_INFRA_JSON" />
+    </root>
+</configuration>
