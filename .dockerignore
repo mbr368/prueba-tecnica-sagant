@@ -1,0 +1,13 @@
+.git
+.gitignore
+.dockerignore
+target/
+*.md
+docs/
+prueba-tecnica.pdf
+.mvn/
+mvnw
+mvnw.cmd
+.idea/
+.vscode/
+*.iml
