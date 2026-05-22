@@ -187,7 +187,6 @@ public class SendersIntegrationTest {
         Map<String, String> metadata = new HashMap<>();
         metadata.put("service", "TELEGRAM");
         metadata.put("apikey", "test-api-key");
-        metadata.put("url", "http://localhost:" + port + "/api/v1/webhook");
         metadata.put("status", "FAIL"); // Simulador de falla 500 en el webhook
         metadata.put("max_attempts", "2");
         metadata.put("retry_delay", "1");

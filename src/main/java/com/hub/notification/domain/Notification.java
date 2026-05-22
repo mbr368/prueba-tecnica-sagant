@@ -153,12 +153,7 @@ public class Notification {
             throw new InvalidNotificationMetadataException("Metadata must contain a non-blank 'apikey' key for SERVICE channel");
         }
 
-        // Validar 'url'
-        String url = this.metadata.get("url");
-        if (url == null || url.isBlank()) {
-            throw new InvalidNotificationMetadataException("Metadata must contain 'url' key for SERVICE channel");
-        }
-        validateUrl(url, "Metadata URL");
+
     }
 
     private void validateRetryMetadata() {
