@@ -37,12 +37,18 @@ El evaluador no debería tener que buscar en los archivos de Docker cómo accede
 *   **URL de Acceso:** `http://localhost:3000`
 *   **Instrucciones de Exploración:** Explicar paso a paso cómo el evaluador puede acceder a Grafana (credenciales si aplican, típicamente `admin/admin`), navegar al panel de *Explore*, seleccionar la fuente de datos (Loki) y visualizar en tiempo real los logs correlacionados mediante el `traceId`. Esto es crucial para probar la observabilidad si no hay paneles listos para usar.
 
+### 3.5. Pruebas de Envío de Correos (Mailhog)
+A partir del Fix 18, la infraestructura local cuenta con un servidor SMTP de pruebas (Mailhog).
+*   **Explicación:** Se debe indicar al evaluador que al levantar el entorno con `docker-compose`, automáticamente se levanta el servicio Mailhog, permitiendo probar el canal `EMAIL` sin enviar SPAM a cuentas reales.
+*   **Acceso a la Interfaz:** Indicar la URL de acceso a la interfaz web de Mailhog (`http://localhost:8025`), desde donde el evaluador podrá verificar visualmente la recepción y el contenido de los correos despachados por la aplicación.
+
 ## 4. Criterios de Aceptación
-1. El `README.md` cuenta con un bloque robusto titulado "Observabilidad y Monitoreo" (o similar).
+1. El `README.md` cuenta con un bloque robusto titulado "Observabilidad y Monitoreo" (o similar) y documenta el acceso a Mailhog.
 2. Se listan claramente las rutas de acceso a:
    - Actuator Health
    - Consola de Prometheus
    - Dashboard de Grafana
+   - Interfaz web de Mailhog
 3. La implementación de estos cambios se realizó obligatoriamente en una rama con prefijo `docs/`.
 
 ---
