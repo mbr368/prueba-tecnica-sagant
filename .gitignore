@@ -1,0 +1,4 @@
+/target
+/logs
+infra-info.log
+notification-audit.log

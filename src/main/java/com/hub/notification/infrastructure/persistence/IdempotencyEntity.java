@@ -1,12 +1,13 @@
 package com.hub.notification.infrastructure.persistence;
 
 import jakarta.persistence.*;
+import org.springframework.data.domain.Persistable;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
 @Table(name = "IDEMPOTENCY")
-public class IdempotencyEntity {
+public class IdempotencyEntity implements Persistable<String> {
 
     @Id
     @Column(name = "idempotency_key", nullable = false, unique = true)
@@ -24,6 +25,16 @@ public class IdempotencyEntity {
         this.idempotencyKey = idempotencyKey;
         this.notificationId = notificationId;
         this.createdAt = createdAt;
+    }
+
+    @Override
+    public String getId() {
+        return idempotencyKey;
+    }
+
+    @Override
+    public boolean isNew() {
+        return true; // Force persist behavior on manually assigned primary keys
     }
 
     public String getIdempotencyKey() {

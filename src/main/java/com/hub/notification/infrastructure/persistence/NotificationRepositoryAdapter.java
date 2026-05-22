@@ -34,7 +34,7 @@ public class NotificationRepositoryAdapter implements NotificationRepository {
     @Override
     public void saveIdempotency(String idempotencyKey, UUID notificationId) {
         IdempotencyEntity entity = new IdempotencyEntity(idempotencyKey, notificationId, LocalDateTime.now());
-        jpaIdempotencyRepository.save(entity);
+        jpaIdempotencyRepository.saveAndFlush(entity);
     }
 
     @Override

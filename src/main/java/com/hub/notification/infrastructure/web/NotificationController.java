@@ -13,7 +13,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.util.List;
 import java.util.UUID;
+
 
 @RestController
 @RequestMapping("/api/v1/notifications")
@@ -21,11 +23,14 @@ public class NotificationController {
 
     private final IngressNotificationUseCase ingressNotificationUseCase;
     private final NotificationRepository notificationRepository;
+    private final com.hub.notification.infrastructure.persistence.JpaDispatchAttemptRepository jpaDispatchAttemptRepository;
 
     public NotificationController(IngressNotificationUseCase ingressNotificationUseCase,
-                                  NotificationRepository notificationRepository) {
+                                  NotificationRepository notificationRepository,
+                                  com.hub.notification.infrastructure.persistence.JpaDispatchAttemptRepository jpaDispatchAttemptRepository) {
         this.ingressNotificationUseCase = ingressNotificationUseCase;
         this.notificationRepository = notificationRepository;
+        this.jpaDispatchAttemptRepository = jpaDispatchAttemptRepository;
     }
 
     @PostMapping
@@ -71,28 +76,42 @@ public class NotificationController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<NotificationResponse> getNotificationStatus(
+    public ResponseEntity<com.hub.notification.infrastructure.web.dto.NotificationStatusResponse> getNotificationStatus(
             @PathVariable("id") UUID id,
             HttpServletRequest httpRequest) {
 
         Notification notification = notificationRepository.findById(id)
                 .orElseThrow(() -> new NotificationNotFoundException("Notification not found with ID: " + id));
 
-        String statusUrl = ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/api/v1/notifications/{id}")
-                .buildAndExpand(notification.getId())
-                .toUriString();
+        List<com.hub.notification.infrastructure.persistence.DispatchAttemptEntity> attempts =
+                jpaDispatchAttemptRepository.findByNotificationIdOrderByAttemptNumberAsc(id);
 
-        NotificationResponse response = new NotificationResponse(
-                notification.getId(),
-                notification.getRecipient(),
-                notification.getPriority(),
-                notification.getChannel(),
-                notification.getStatus(),
-                statusUrl,
-                notification.getCreatedAt()
-        );
+        List<com.hub.notification.infrastructure.web.dto.DispatchAttemptDto> dispatches = attempts.stream()
+                .map(a -> new com.hub.notification.infrastructure.web.dto.DispatchAttemptDto(
+                        a.getId(),
+                        a.getAttemptNumber(),
+                        a.getStatus(),
+                        a.getErrorMessage(),
+                        a.getCreatedAt()
+                ))
+                .toList();
+
+        com.hub.notification.infrastructure.web.dto.NotificationStatusResponse response = 
+                new com.hub.notification.infrastructure.web.dto.NotificationStatusResponse(
+                        notification.getId(),
+                        notification.getRecipient(),
+                        notification.getSubject(),
+                        notification.getBody(),
+                        notification.getPriority(),
+                        notification.getChannel(),
+                        notification.getStatus(),
+                        notification.getCurrentAttempts(),
+                        notification.getCreatedAt(),
+                        notification.getUpdatedAt(),
+                        dispatches
+                );
 
         return ResponseEntity.ok(response);
     }
 }
+

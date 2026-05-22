@@ -224,4 +224,29 @@ public class Notification {
         this.status = status;
         this.updatedAt = LocalDateTime.now();
     }
+
+    public int getMaxAttempts() {
+        String maxAttemptsStr = metadata.get("max_attempts");
+        if (maxAttemptsStr != null) {
+            try {
+                return Integer.parseInt(maxAttemptsStr);
+            } catch (NumberFormatException e) {
+                // Fallback en caso de error de parseo (ya validado en constructor, pero por seguridad)
+            }
+        }
+        return 3; // Valor por defecto
+    }
+
+    public int getRetryDelaySeconds() {
+        String retryDelayStr = metadata.get("retry_delay");
+        if (retryDelayStr != null) {
+            try {
+                return Integer.parseInt(retryDelayStr);
+            } catch (NumberFormatException e) {
+                // Fallback
+            }
+        }
+        return 5; // Valor por defecto en segundos
+    }
 }
+
