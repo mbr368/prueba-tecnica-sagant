@@ -2,6 +2,7 @@ package com.hub.notification.application;
 
 import com.hub.notification.domain.Notification;
 import com.hub.notification.domain.NotificationRepository;
+import com.hub.notification.infrastructure.monitoring.MetricsService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -13,11 +14,17 @@ public class IngressNotificationUseCase {
 
     private final NotificationRepository notificationRepository;
     private final TransactionalIngressService transactionalIngressService;
+    private final NotificationQueuePort notificationQueuePort;
+    private final MetricsService metricsService;
 
     public IngressNotificationUseCase(NotificationRepository notificationRepository,
-                                      TransactionalIngressService transactionalIngressService) {
+                                      TransactionalIngressService transactionalIngressService,
+                                      NotificationQueuePort notificationQueuePort,
+                                      MetricsService metricsService) {
         this.notificationRepository = notificationRepository;
         this.transactionalIngressService = transactionalIngressService;
+        this.notificationQueuePort = notificationQueuePort;
+        this.metricsService = metricsService;
     }
 
     /**
@@ -29,7 +36,10 @@ public class IngressNotificationUseCase {
      */
     public UUID ingress(Notification notification, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            return transactionalIngressService.save(notification, null);
+            UUID savedId = transactionalIngressService.save(notification, null);
+            metricsService.recordReceived(notification.getChannel().name(), notification.getPriority().name());
+            notificationQueuePort.enqueue(notification);
+            return savedId;
         }
 
         // 1. Chequeo optimista no concurrente
@@ -40,7 +50,11 @@ public class IngressNotificationUseCase {
 
         // 2. Intento de persistencia atómica concurrente
         try {
-            return transactionalIngressService.save(notification, idempotencyKey);
+            UUID savedId = transactionalIngressService.save(notification, idempotencyKey);
+            // Solo encolamos si guardamos exitosamente en esta ejecución
+            metricsService.recordReceived(notification.getChannel().name(), notification.getPriority().name());
+            notificationQueuePort.enqueue(notification);
+            return savedId;
         } catch (DataIntegrityViolationException e) {
             // Colisión concurrente: el otro hilo ganó la inserción en el mismo instante.
             // Esta transacción falló y se aplicó rollback automático.
@@ -52,3 +66,4 @@ public class IngressNotificationUseCase {
         }
     }
 }
+
