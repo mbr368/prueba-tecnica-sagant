@@ -92,11 +92,17 @@ El sistema expone métricas tanto estándar de la JVM como custom del negocio (u
 El rastro de una notificación no se pierde cuando cruza fronteras de hilos. Un `traceId` único es generado (`SLF4J MDC`) apenas la petición entra al Ingress API y es propagado hacia el *Thread Pool* asincrónico mediante un `TaskDecorator`.
 *   La aplicación emite todos sus logs en formato JSON directamente a la consola.
 *   **Promtail** los recolecta e indexa automáticamente en **Grafana Loki**.
+*   **Visualización Básica (LogQL):** Si se desean consultar logs de forma manual, se puede usar Grafana (ver sección siguiente) e introducir consultas como `{container_name="notification-hub-app"} |= "traceId"` para seguir el flujo de una notificación específica en todo el ecosistema.
 
 ### 4. Acceso Visual a Dashboards (Grafana)
-Para visualizar todo el estado operativo y buscar logs de manera amigable sin ingresar a los contenedores:
-*   **URL de Acceso:** `http://localhost:3000`
-*   Desde allí, seleccioná la fuente de datos (Loki) en la pestaña *Explore* y buscá cualquier correlación en tiempo real filtrando por `traceId`.
+Para visualizar el estado operativo, buscar logs de manera amigable o interactuar con el entorno si no hay dashboards pre-importados:
+1.  **URL de Acceso:** Ingresá a `http://localhost:3000` en tu navegador.
+2.  **Credenciales:** Autenticate usando `admin` como usuario y `admin` como contraseña (valores por defecto).
+3.  **Exploración de Logs:**
+    *   Dirigite al menú lateral izquierdo y seleccioná el ícono de la brújula (**Explore**).
+    *   En el selector superior, elegí la fuente de datos **Loki**.
+    *   En el campo de "Log browser", ingresá una query como `{container_name="notification-hub-app"}` para ver todos los logs del servicio, o `{container_name="notification-hub-app"} |= "tu-trace-id-aqui"` para rastrear una ejecución específica.
+4.  **Exploración de Métricas:** De la misma manera, en **Explore**, puedes seleccionar la fuente de datos **Prometheus** e ingresar métricas como `system_cpu_usage` o métricas custom de notificaciones para ver su comportamiento.
 
 ---
 

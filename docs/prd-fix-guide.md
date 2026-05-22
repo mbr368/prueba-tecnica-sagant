@@ -1379,3 +1379,72 @@ git commit -m "docs(readme): add Mailhog UI instructions and SMTP configuration 
 git checkout develop
 git merge --no-ff fix/17-mailhog-integration -m "merge: fix/17-mailhog-integration into develop"
 ```
+
+
+---
+
+## Fix 18. [X] Configuración de Mailhog en Docker Compose para Pruebas Locales
+
+### Evidencia del gap
+
+El PRD exige un entorno completo para evaluación local, incluyendo la verificación del envío de correos sin conectarse a un servidor SMTP real que pueda enviar SPAM. Si bien los tests automatizados (Fix 17) ya instancian un contenedor de Testcontainers dinámicamente, al hacer `docker-compose up` no se está desplegando ningún servidor de correo local para pruebas manuales, lo que impide al evaluador probar el canal `EMAIL` mediante Postman o cURL y verificar gráficamente el resultado.
+
+### Archivos a modificar
+
+1. `docker-compose.yml`
+2. `src/main/resources/application.properties`
+
+---
+
+### Pasos Detallados
+
+#### 1. Crear y moverse a la rama
+
+```bash
+git checkout develop
+git pull origin develop
+git checkout -b fix/18-mailhog-docker
+```
+
+#### 2. Modificar la infraestructura de Docker (`docker-compose.yml`)
+
+Agregar el servicio `mailhog` a la red de `notification-network`:
+
+```yaml
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: notification-mailhog
+    ports:
+      - "1025:1025" # Servidor SMTP
+      - "8025:8025" # Interfaz Web
+    networks:
+      - notification-network
+```
+
+#### 3. Configurar la aplicación (`application.properties`)
+
+Asegurar que la aplicación apunte a Mailhog cuando corra en Docker:
+
+```properties
+# Mailhog SMTP (Local dev)
+spring.mail.host=mailhog
+spring.mail.port=1025
+spring.mail.username=
+spring.mail.password=
+spring.mail.properties.mail.smtp.auth=false
+spring.mail.properties.mail.smtp.starttls.enable=false
+```
+
+#### 4. Registrar los cambios (Commit)
+
+```bash
+git add docker-compose.yml src/main/resources/application.properties
+git commit -m "feat(infra): add Mailhog to docker-compose and configure SMTP for local evaluation"
+```
+
+#### 5. Integrar a Develop
+
+```bash
+git checkout develop
+git merge --no-ff fix/18-mailhog-docker -m "merge: fix/18-mailhog-docker into develop"
+```

@@ -32,6 +32,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+      SPRING_MAIL_HOST: mailhog
       # Correlate logs to correct directory inside container
       LOGGING_FILE_PATH: /app/logs
     volumes:
@@ -92,6 +93,15 @@ services:
     depends_on:
       - prometheus
       - loki
+    networks:
+      - notification-network
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: notification-mailhog
+    ports:
+      - "1025:1025" # Servidor SMTP
+      - "8025:8025" # Interfaz Web
     networks:
       - notification-network
 
