@@ -1,22 +1,23 @@
 package com.hub.notification.infrastructure.web.dto;
 
-import com.hub.notification.domain.Channel;
-import com.hub.notification.domain.Priority;
-import com.hub.notification.domain.Status;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Contrato de respuesta para GET /api/v1/notifications/{uuid}.
+ * Definido en NFR-08 §3 del PRD.
+ * Campos: uuid, recipient, channel (String), subject, body, priority (String),
+ * status (String), lastStatusAt, attempts.
+ */
 public record NotificationStatusResponse(
-    UUID id,
+    UUID uuid,
     String recipient,
+    String channel,
     String subject,
     String body,
-    Priority priority,
-    Channel channel,
-    Status status,
-    int currentAttempts,
-    LocalDateTime createdAt,
-    LocalDateTime updatedAt,
-    List<DispatchAttemptDto> dispatches
+    String priority,
+    String status,
+    LocalDateTime lastStatusAt,
+    List<DispatchAttemptDto> attempts
 ) {}

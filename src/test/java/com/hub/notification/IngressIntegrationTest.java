@@ -292,7 +292,7 @@ class IngressIntegrationTest {
         mockMvc.perform(get("/api/v1/notifications/" + response.uuid())
                 .header("X-API-KEY", NOTIFICATION_RAW_KEY))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(response.uuid().toString()))
+                .andExpect(jsonPath("$.uuid").value(response.uuid().toString()))
                 .andExpect(jsonPath("$.recipient").value("user@example.com"))
                 .andExpect(jsonPath("$.status", org.hamcrest.Matchers.anyOf(
                         org.hamcrest.Matchers.is("RECEIVED"),
