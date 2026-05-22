@@ -1,28 +1,23 @@
-# Especificación: Simulación de Despacho para Canal SERVICE
+# Reporte de Desviación del PRD: Canal SERVICE y Uso de RestTemplate
 
-## 1. Visión General
-De acuerdo con el PRD original del Hub de Notificaciones, el canal `SERVICE` tiene como objetivo notificar a proveedores externos como WhatsApp o Telegram a través de Webhooks. Sin embargo, para probar exhaustivamente las capacidades de resiliencia y el circuito asincrónico de reintentos sin depender de infraestructura externa, se desarrolló una característica de simulación controlada dentro de la misma aplicación.
+## 1. Visión General del Hallazgo
+Se ha detectado una desviación respecto a lo estipulado en el PRD original en la implementación de la característica de envío de notificaciones de tipo `SERVICE`.
 
-## 2. Comportamiento del Despachador (ServiceSenderAdapter)
-Cuando la aplicación procesa asincrónicamente una notificación cuyo canal es `SERVICE`:
+Actualmente, la característica está haciendo las peticiones utilizando `RestTemplate` dentro de la clase `ServiceSenderAdapter` para contactar a proveedores externos. 
 
-1.  **Uso de `RestTemplate`:** El adaptador `ServiceSenderAdapter` utiliza `RestTemplate` (un cliente HTTP síncrono proporcionado por Spring) para enviar el payload estructurado hacia la URL definida en el campo `recipient` de la notificación original.
-2.  **Transparencia de Enrutamiento:** El despachador no tiene conocimiento de si la URL corresponde a un servicio real en Internet o al webhook interno simulado. Simplemente ejecuta la petición HTTP `POST` a la URL y evalúa el código de estado retornado.
+## 2. Lo definido en el PRD (Comportamiento Esperado)
+Como quedó absolutamente claro en el PRD original:
+*   **El adaptador NO debe hacer ninguna acción externa real.** 
+*   No debe usarse `RestTemplate` para ejecutar llamadas hacia endpoints en Internet.
 
-## 3. El Endpoint Simulado (`/api/v1/webhook`)
-Para ejecutar pruebas de integración y simular escenarios de caída de red o saturación del proveedor externo, se expone un Web Controller interno en la ruta `/api/v1/webhook`.
+## 3. Flujo Correcto de Simulación (Webhook Local)
+La especificación exige que cuando se recibe una notificación de tipo `SERVICE`, **se debe enviar directamente al endpoint local `/api/v1/webhook`** junto con los datos recibidos, sin intentar contactar a la URL externa.
 
-Si el campo `recipient` apunta a esta ruta (por ejemplo: `http://localhost:8080/api/v1/webhook`), el controlador interceptará la llamada.
+### 3.1 Comportamiento del Endpoint Interno
+Dentro del endpoint `/api/v1/webhook`, la lógica debe evaluar la petición:
+*   Va a retornar status OK (`200 OK`) por defecto.
+*   A menos que la petición que llega contenga el atributo `metadata -> status -> FAIL`.
+*   En ese caso, debe retornar un error tipo HTTP (como `500 Internal Server Error`).
 
-### 3.1. Lógica de Respuesta del Webhook
-El endpoint `/api/v1/webhook` analiza el payload entrante buscando específicamente el mapa `metadata`.
-
-*   **Escenario de Éxito (Por defecto):** Si el atributo `metadata -> status` no existe o tiene un valor distinto de `FAIL`, el webhook devolverá un código de estado `200 OK`. El `ServiceSenderAdapter` lo interpretará como un despacho exitoso y la notificación avanzará al estado `SENT`.
-*   **Escenario de Fallo Simulado:** Si el atributo `metadata -> status` tiene exactamente el valor `"FAIL"`, el webhook retornará intencionalmente un código de estado **`500 Internal Server Error`**.
-
-## 4. Prueba del Circuito de Reintentos
-La respuesta `500 Internal Server Error` del webhook provoca que el `RestTemplate` en el `ServiceSenderAdapter` levante una excepción. 
-
-Como dicta el PRD original, esta excepción no genera una acción correctiva invasiva (no altera el flujo general), sino que simplemente se deja propagar. El framework de procesamiento asíncrono captura la excepción del intento de despacho (marcando el intento como fallido en la tabla `DISPATCHES`) y recalcula la fecha del próximo envío sumando el `retry_delay`.
-
-De esta manera, testeamos todo el ciclo asincrónico, el motor de scheduling y el registro de intentos fallidos sin necesidad de un proveedor externo o interrupciones de red reales.
+## 4. Objetivo
+La idea fundamental descrita en el PRD es que se pruebe de esta manera la característica de notificación tipo `SERVICE` de forma interna y aislada, validando el circuito de reintentos ante fallos sin requerir componentes, clientes HTTP externos ni infraestructura real.
