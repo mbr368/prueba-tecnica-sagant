@@ -31,6 +31,7 @@ Debe documentarse la existencia de las métricas expuestas mediante Micrometer (
 Este es un aspecto arquitectónico clave que debe quedar bien documentado. 
 *   **Explicación:** Se debe detallar cómo el `traceId` único generado al inicio de la petición (`SLF4J MDC`) viaja intacto desde el Thread de Tomcat hacia el Thread Pool asincrónico (vía `TaskDecorator`).
 *   **Mecanismo:** Aclarar que la aplicación emite los logs en formato JSON directamente a la consola, donde son recolectados por **Promtail** e indexados en **Grafana Loki**.
+*   **Etiquetado Semántico (Log Type):** Como Promtail fue configurado para separar proactivamente los flujos, el README debe enseñar al evaluador cómo usar la etiqueta `log_type` (`infra` o `audit`) directamente en Grafana para aislar visualmente el comportamiento de la base del sistema frente al procesamiento de negocio puro, sin requerir expresiones regulares.
 *   **Configuración y Visualización Básica:** Si el contenedor de Grafana no viene con dashboards preconfigurados o si se necesita hacer consultas manuales, se debe explicar en detalle cómo usar el menú *Explore* de Grafana, seleccionar la fuente de datos Loki, y proporcionar ejemplos concretos de queries LogQL (por ejemplo, `{container_name="notification-hub-app"} |= "un-trace-id"` o filtrado por nivel de log).
 
 ### 3.4. Acceso Visual a Dashboards (Grafana)
