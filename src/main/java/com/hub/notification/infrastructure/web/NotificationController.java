@@ -118,17 +118,15 @@ public class NotificationController {
                 .toList();
 
         NotificationStatusResponse response = new NotificationStatusResponse(
-                notification.getId(),
-                notification.getRecipient(),
-                notification.getSubject(),
-                notification.getBody(),
-                notification.getPriority(),
-                notification.getChannel(),
-                notification.getStatus(),
-                notification.getCurrentAttempts(),
-                notification.getCreatedAt(),
-                notification.getUpdatedAt(),
-                dispatches
+                notification.getId(),              // uuid
+                notification.getRecipient(),       // recipient
+                notification.getChannel().name(),  // channel  → String
+                notification.getSubject(),         // subject
+                notification.getBody(),            // body
+                notification.getPriority().name(), // priority → String
+                notification.getStatus().name(),   // status   → String
+                notification.getUpdatedAt(),       // lastStatusAt (updatedAt = último cambio de estado)
+                dispatches                         // attempts
         );
 
         return ResponseEntity.ok(response);
