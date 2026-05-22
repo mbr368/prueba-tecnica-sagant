@@ -82,6 +82,7 @@ public class AsyncNotificationDispatcher implements NotificationDispatcher {
                     UUID.randomUUID(),
                     notificationEntity,
                     notification.getCurrentAttempts(),
+                    "ENVIO",
                     "SENT",
                     null,
                     LocalDateTime.now()
@@ -105,6 +106,7 @@ public class AsyncNotificationDispatcher implements NotificationDispatcher {
                     UUID.randomUUID(),
                     notificationEntity,
                     notification.getCurrentAttempts(),
+                    "ENVIO",
                     "FAIL",
                     stackTrace,
                     LocalDateTime.now()

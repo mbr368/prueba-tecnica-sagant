@@ -110,6 +110,7 @@ public class NotificationController {
                 .map(a -> new DispatchAttemptDto(
                         a.getId(),
                         a.getAttemptNumber(),
+                        a.getType(),
                         a.getStatus(),
                         a.getErrorMessage(),
                         a.getCreatedAt()
