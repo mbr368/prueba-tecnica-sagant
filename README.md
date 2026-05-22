@@ -29,7 +29,9 @@ El proyecto está diseñado para ser levantado desde cero con un solo comando ut
    ```bash
    docker-compose up --build -d
    ```
-   *Esto iniciará la base de datos, el backend Java, Prometheus, Loki y Grafana en red aislada.*
+   *Esto iniciará la base de datos, el backend Java, Prometheus, Loki, Grafana y Mailhog en red aislada.*
+   
+   **NOTA (Testing del Canal EMAIL):** El servicio de correo local **Mailhog** se levantará automáticamente en este paso. Para visualizar en tiempo real los correos electrónicos enviados por la aplicación (y evitar generar SPAM real), puedes ingresar a la interfaz gráfica accediendo desde tu navegador a: `http://localhost:8025`.
 
 2. **Obtener la API Key Inicial (Bootstrap):**
    Por seguridad, el sistema nace cerrado. Al levantarse, detectará que la DB está vacía y generará por consola una credencial `ADMIN` temporal válida por 1 día.
