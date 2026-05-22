@@ -1205,7 +1205,7 @@ git merge --no-ff fix/15-service-adapter-simulation -m "merge: fix/15-service-ad
 
 ---
 
-## Fix 16. [ ] Corrección de Redundancia: Eliminación de `metadata -> url`
+## Fix 16. [X] Corrección de Redundancia: Eliminación de `metadata -> url`
 
 ### Evidencia del gap
 
@@ -1294,7 +1294,7 @@ git merge --no-ff fix/16-metadata-url-removal -m "merge: fix/16-metadata-url-rem
 
 ---
 
-## Fix 17. [ ] Implementación de Mailhog para el Canal EMAIL
+## Fix 17. [X] Implementación de Mailhog para el Canal EMAIL
 
 ### Evidencia del gap
 
