@@ -1,17 +1,15 @@
 package com.hub.notification.infrastructure.web.dto;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 /**
- * DTO for a single dispatch attempt as returned in NotificationStatusResponse.
- * The 'type' field reflects the event direction (ENVIO / RECEPCION) per the PRD data dictionary.
+ * DTO de intento de despacho anidado en NotificationStatusResponse.
+ * Definido en NFR-08 §4 del PRD.
+ * Campos: dispatchDate, type, status, errorInfo.
  */
 public record DispatchAttemptDto(
-    UUID id,
-    int attemptNumber,
+    LocalDateTime dispatchDate,
     String type,
     String status,
-    String errorMessage,
-    LocalDateTime createdAt
+    String errorInfo
 ) {}
