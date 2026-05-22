@@ -39,13 +39,14 @@ public class ServiceSenderAdapter implements ChannelSender {
         String url = notification.getRecipient();
         log.info("Sending SERVICE webhook to URL: {}", url);
 
-        // Convertimos el dominio a DTO para enviar el payload estructurado
+        // Convertimos el dominio a DTO para enviar el payload estructurado al webhook
+        // Orden de campos según PRD NFR-08 §1: recipient, channel, subject, body, priority, metadata
         NotificationRequest requestPayload = new NotificationRequest(
                 notification.getRecipient(),
+                notification.getChannel().name(), // enum → String
                 notification.getSubject(),
                 notification.getBody(),
-                notification.getPriority(),
-                notification.getChannel(),
+                notification.getPriority().name(), // enum → String
                 notification.getMetadata()
         );
 

@@ -1,7 +1,9 @@
 package com.hub.notification.infrastructure.web;
 
 import com.hub.notification.application.IngressNotificationUseCase;
+import com.hub.notification.domain.Channel;
 import com.hub.notification.domain.Notification;
+import com.hub.notification.domain.Priority;
 import com.hub.notification.domain.NotificationRepository;
 import com.hub.notification.domain.exception.NotificationNotFoundException;
 import com.hub.notification.infrastructure.persistence.JpaDispatchAttemptRepository;
@@ -43,12 +45,14 @@ public class NotificationController {
             HttpServletRequest httpRequest) {
 
         // Construcción y validación semántica Nivel 2 en el constructor de dominio
+        // channel y priority llegan como String (validados por @Pattern en Nivel 1),
+        // se parsean a enum antes de pasar al dominio.
         Notification notification = new Notification(
                 request.recipient(),
                 request.subject(),
                 request.body(),
-                request.priority(),
-                request.channel(),
+                Priority.valueOf(request.priority()),  // String → enum (garantizado por @Pattern)
+                Channel.valueOf(request.channel()),    // String → enum (garantizado por @Pattern)
                 request.metadata()
         );
 
