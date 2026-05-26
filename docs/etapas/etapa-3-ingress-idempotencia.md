@@ -34,7 +34,7 @@ git checkout -b feature/03-ingress-idempotency
   * Crear la entidad de Dominio `Notification` y sus Enums (`Channel`, `Priority`, `Status`).
   * Implementar las reglas de negocio de **Validación Nivel 2** dentro del constructor o método de fábrica de `Notification`:
     * EMAIL requiere recipient con patrón de email válido.
-    * SERVICE requiere recipient con URL HTTP/HTTPS válida, y presencia obligatoria en `metadata` de: `apikey`, `url`, y `service` (este último debe ser solo `WHATSAPP` o `TELEGRAM` en mayúsculas).
+    * SERVICE requiere recipient con URL HTTP/HTTPS válida, y presencia obligatoria en `metadata` de: `apikey`, `url`, y `service`.
     * Parámetros de reintentos en `metadata` no negativos, máximo 10 reintentos, y delay no mayor a 2700 segundos.
   * Crear excepciones de negocio personalizadas para cada incumplimiento.
 * **Mensaje de Commit Recomendado:**

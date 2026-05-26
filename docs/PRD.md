@@ -25,8 +25,6 @@ El sistema consiste en una API RESTful que actúa como un Hub centralizado para 
   * Si `channel` es `SERVICE`, se validará que `recipient` sea una URL válida utilizando los protocolos `http://` o `https://`.
   * Si `channel` es `LOG`, se aceptará cualquier cadena de caracteres no vacía que identifique el destino.
   Cualquier incumplimiento en estas reglas resultará en un rechazo inmediato de la petición con código `400 Bad Request`.
-* **Validación de Metadata para Canal `SERVICE`:** Si el canal es `SERVICE`, se validará obligatoriamente que dentro del mapa `metadata` existan las claves: `service`, `apikey` y `url`.
-  * El atributo `service` dentro de metadata debe estar en **mayúsculas** y solo admitirá los valores `WHATSAPP` o `TELEGRAM`. Cualquier otro texto o formato incorrecto lanzará un mensaje de error inmediato al usuario (`400 Bad Request`) y la notificación no será recepcionada.
 * **Validación de Parámetros de Reintentos en Metadata:** El usuario puede enviar de forma opcional parámetros específicos de reintento en el mapa `metadata`. El sistema debe validar que:
   * No se reciban valores numéricos negativos.
   * El número máximo de reintentos permitido es **10**.
@@ -71,7 +69,7 @@ El sistema consiste en una API RESTful que actúa como un Hub centralizado para 
 
 #### NFR-01: Simulación del Canal `SERVICE` (Webhook de Prueba)
 
-* **Endpoint Simulado del Webhook:** Para emular un receptor externo de servicios como WhatsApp o Telegram, la aplicación expondrá un endpoint local de prueba `POST /api/v1/webhook` (controlado por un Web Controller exclusivo en la infraestructura de testing).
+* **Endpoint Simulado del Webhook:** Para emular un receptor externo de servicios, la aplicación expondrá un endpoint local de prueba `POST /api/v1/webhook` (controlado por un Web Controller exclusivo en la infraestructura de testing).
 * **Contrato de Datos (Reuso):** El cliente HTTP del despachador de servicios enviará a este webhook exactamente el mismo payload JSON recibido en el endpoint original, serializado bajo la estructura del Record **`NotificationRequest`**.
 * **Comportamiento del Webhook de Simulación:**
   * Si la `metadata` del request contiene la clave-valor `("status", "FAIL")`, el webhook responderá inmediatamente con un código de error HTTP **`500 Internal Server Error`** para simular la caída del servicio externo.

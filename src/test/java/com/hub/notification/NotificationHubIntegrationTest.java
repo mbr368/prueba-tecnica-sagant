@@ -251,7 +251,6 @@ class NotificationHubIntegrationTest {
                 "body", "Integration body",
                 "priority", "MEDIUM",
                 "metadata", Map.of(
-                        "service", "WHATSAPP",
                         "apikey", "abc-123"
                 )
         ));

@@ -149,7 +149,6 @@ public class SendersIntegrationTest {
     @Test
     public void testServiceSenderCallsWebhookSuccessfully() throws Exception {
         Map<String, String> metadata = new HashMap<>();
-        metadata.put("service", "WHATSAPP");
         metadata.put("apikey", "test-api-key");
         metadata.put("url", "http://localhost:" + port + "/api/v1/webhook");
 

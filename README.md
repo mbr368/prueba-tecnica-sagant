@@ -5,7 +5,7 @@ Este repositorio contiene la implementación de un servicio REST que he desarrol
 ## 🎯 ¿Por qué este proyecto y cómo lo he resuelto?
 
 **El Problema:**
-En los sistemas distribuidos modernos, la necesidad de enviar notificaciones (emails, mensajes de WhatsApp, webhooks) es constante. Realizar este proceso de forma sincrónica acopla los servicios, degrada los tiempos de respuesta y expone al sistema a fallas en cadena si el proveedor externo (ej: servidor SMTP o API de WhatsApp) presenta caídas.
+En los sistemas distribuidos modernos, la necesidad de enviar notificaciones (emails, webhooks) es constante. Realizar este proceso de forma sincrónica acopla los servicios, degrada los tiempos de respuesta y expone al sistema a fallas en cadena si el proveedor externo (ej: servidor SMTP o API) presenta caídas.
 
 **La Solución:**
 Para solventar esto, he desarrollado un Hub Centralizado que:
@@ -131,7 +131,6 @@ curl -X POST http://localhost:8080/api/v1/notifications \
     "body": "Su pago ha sido procesado con éxito.",
     "priority": "HIGH",
     "metadata": {
-      "service": "WHATSAPP",
       "apikey": "sk_test_12345",
       "max_attempts": "3",
       "retry_delay": "300"
@@ -145,9 +144,7 @@ Si quieres probar que el sistema reintenta los envíos cuando un proveedor exter
 - Para el canal `SERVICE`: Si usas la URL de prueba `http://localhost:8080/api/v1/webhook` como destinatario, el webhook que he preparado analizará el payload y responderá con un HTTP `500 Internal Server Error` de manera forzada si detecta este flag.
 ```json
     "metadata": {
-      "status": "FAIL",
-      "service": "WHATSAPP",
-      "apikey": "token_secreto_whatsapp"
+      "status": "FAIL"
     }
   }'
 ```

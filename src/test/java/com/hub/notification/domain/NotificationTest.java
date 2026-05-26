@@ -45,7 +45,6 @@ class NotificationTest {
     @Test
     void testServiceFormat() {
         Map<String, String> meta = new HashMap<>();
-        meta.put("service", "WHATSAPP");
         meta.put("apikey", "test-key");
         Notification notif = new Notification("http://valid-url.com", "Subject", "Body", Priority.MEDIUM, Channel.SERVICE, meta);
         assertThat(notif.getRecipient()).isEqualTo("http://valid-url.com");
@@ -66,23 +65,11 @@ class NotificationTest {
         assertThrows(InvalidNotificationMetadataException.class, () -> 
             new Notification("http://valid-url.com", "Subject", "Body", Priority.MEDIUM, Channel.SERVICE, null));
 
-        // Validation: Invalid Service (must be WHATSAPP or TELEGRAM)
-        Map<String, String> metaInvalidService = new HashMap<>(meta);
-        metaInvalidService.put("service", "INVALID");
-        assertThrows(InvalidNotificationMetadataException.class, () -> 
-            new Notification("http://valid-url.com", "Subject", "Body", Priority.MEDIUM, Channel.SERVICE, metaInvalidService));
-            
-        // Validation: Valid Service (TELEGRAM)
-        Map<String, String> metaTelegram = new HashMap<>(meta);
-        metaTelegram.put("service", "TELEGRAM");
-        Notification telegramNotif = new Notification("http://valid-url.com", "Subject", "Body", Priority.MEDIUM, Channel.SERVICE, metaTelegram);
-        assertThat(telegramNotif.getRecipient()).isEqualTo("http://valid-url.com");
-
-        // Validation: Null Apikey
-        Map<String, String> metaNullKey = new HashMap<>(meta);
-        metaNullKey.remove("apikey");
-        assertThrows(InvalidNotificationMetadataException.class, () -> 
-            new Notification("http://valid-url.com", "Subject", "Body", Priority.MEDIUM, Channel.SERVICE, metaNullKey));
+        // Validation: No specific attribute is mandatory (e.g. metadata with only custom attributes is valid)
+        Map<String, String> metaCustom = new HashMap<>();
+        metaCustom.put("custom_key", "custom_value");
+        Notification customNotif = new Notification("http://valid-url.com", "Subject", "Body", Priority.MEDIUM, Channel.SERVICE, metaCustom);
+        assertThat(customNotif.getRecipient()).isEqualTo("http://valid-url.com");
     }
     
     @Test

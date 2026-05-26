@@ -197,28 +197,7 @@ class IngressIntegrationTest {
                 .andExpect(jsonPath("$.detail", containsString("Metadata is mandatory for SERVICE channel")));
     }
 
-    @Test
-    void whenIngestServiceNotificationInvalidServiceMetadata_shouldReturn400BadRequestNivel2() throws Exception {
-        Map<String, String> metadata = new HashMap<>();
-        metadata.put("service", "SLACK"); // Solo admite TELEGRAM o WHATSAPP en mayúsculas
-        metadata.put("apikey", "xyz");
 
-        NotificationRequest request = new NotificationRequest(
-                "https://api.telegram.org",
-                "SERVICE",
-                "Subject",
-                "Body",
-                "LOW",
-                metadata
-        );
-
-        mockMvc.perform(post("/api/v1/notifications")
-                .header("X-API-KEY", NOTIFICATION_RAW_KEY)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail", containsString("Metadata 'service' must be strictly 'WHATSAPP' or 'TELEGRAM'")));
-    }
 
     @Test
     void whenIngestNotificationWithInvalidMaxAttempts_shouldReturn400BadRequestNivel2() throws Exception {

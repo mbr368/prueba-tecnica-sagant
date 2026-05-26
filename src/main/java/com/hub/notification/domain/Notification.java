@@ -137,23 +137,6 @@ public class Notification {
         if (this.metadata.isEmpty()) {
             throw new InvalidNotificationMetadataException("Metadata is mandatory for SERVICE channel");
         }
-
-        // Validar 'service'
-        String service = this.metadata.get("service");
-        if (service == null || service.isBlank()) {
-            throw new InvalidNotificationMetadataException("Metadata must contain 'service' key for SERVICE channel");
-        }
-        if (!"WHATSAPP".equals(service) && !"TELEGRAM".equals(service)) {
-            throw new InvalidNotificationMetadataException("Metadata 'service' must be strictly 'WHATSAPP' or 'TELEGRAM' in uppercase");
-        }
-
-        // Validar 'apikey'
-        String apiKey = this.metadata.get("apikey");
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new InvalidNotificationMetadataException("Metadata must contain a non-blank 'apikey' key for SERVICE channel");
-        }
-
-
     }
 
     private void validateRetryMetadata() {
