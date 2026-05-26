@@ -265,5 +265,42 @@ Para no ensuciar el Dominio con dependencias del framework, he implementado dos 
 ### 6. Despacho por Prioridades Dinámicas
 He implementado una `PriorityBlockingQueue` interna. Un mensaje de prioridad `HIGH` siempre se colará adelante en el pool de hilos respecto a un mensaje de prioridad `LOW` que haya llegado antes, garantizando la fluidez y precedencia de las alertas vitales.
 
-### 7. Trazabilidad Asincrónica Total
+
+### 8. Trazabilidad Asincrónica Total
 He configurado SLF4J con `MDC` para generar un único `traceId` apenas el Request toca el Ingress API. Además, he desarrollado un *Decorator* (`TaskDecorator`) que copia este contexto cuando la tarea se inyecta en el *Thread Pool* en background, permitiéndome rastrear el ciclo de vida completo del mensaje sin perder el rastro al cruzar hilos, optimizando su posterior integración en herramientas modernas de observabilidad como **Grafana Loki**.
+
+---
+
+## 🏛️ Migración a Jakarta EE (Ej: WildFly) — Decisiones de Diseño
+
+Si este servicio debiera migrarse y desplegarse en un Servidor de Aplicaciones **Jakarta EE** completo como **WildFly**, el diseño de la infraestructura cambiaría sustancialmente para aprovechar las capacidades nativas de la plataforma y respetar sus restricciones. Debido a que implementamos una **Arquitectura Hexagonal (Ports & Adapters)**, el núcleo del `Domain` y la capa `Application` permanecerían intactos, y solo deberíamos reescribir los adaptadores de la capa `Infrastructure`.
+
+A continuación, se detallan las decisiones de diseño y los cambios tecnológicos principales:
+
+### 1. Inyección de Dependencias y Ciclo de Vida (IoC)
+*   **Qué cambia:** Reemplazaríamos el contenedor de Spring (`@Component`, `@Service`, `@Autowired`, `@Configuration`) por **CDI (Contexts and Dependency Injection)** nativo de Jakarta EE.
+*   **Cómo y por qué:** Utilizaríamos anotaciones del estándar **Jakarta CDI** como `@Inject` (para inyección), `@ApplicationScoped` (para beans de aplicación como casos de uso), `@RequestScoped` (para beans de ciclo web) y `@Produces` (para factorías de configuración). WildFly, a través de su motor Weld, gestionará estos beans de forma nativa reduciendo el tiempo de arranque de la aplicación.
+
+### 2. Capa REST (Web API)
+*   **Qué cambia:** Reemplazaríamos Spring MVC (`@RestController`, `@PostMapping`, `@RequestBody`) por **Jakarta RESTful Web Services (JAX-RS)**.
+*   **Cómo y por qué:** Utilizaríamos el estándar JAX-RS anotando las clases controladoras con `@Path("/api/v1/notifications")`, `@POST`, `@GET`, `@Produces(MediaType.APPLICATION_JSON)` y `@Consumes(MediaType.APPLICATION_JSON)`. WildFly ya incluye un motor de JAX-RS integrado de alto rendimiento (RESTEasy), eliminando la necesidad de empaquetar un Tomcat embebido y reduciendo el tamaño del artefacto `.war` final.
+
+### 3. Persistencia y Transaccionalidad (JPA & JTA)
+*   **Qué cambia:** Reemplazaríamos Spring Data JPA y el manejo transaccional de Spring por **Jakarta Persistence (JPA)** y **Jakarta Transactions (JTA)** nativos.
+*   **Cómo y por qué:** 
+    *   En lugar de extender `JpaRepository`, inyectaríamos el `EntityManager` provisto por el contenedor usando `@PersistenceContext` en nuestros adaptadores de persistencia de infraestructura.
+    *   Utilizaríamos transacciones administradas por el contenedor (CMT) con la anotación `@Transactional` (de `jakarta.transaction.Transactional`) o mediante Stateless EJBs (`@Stateless`), delegando la coordinación de rollback y commits atómicos a WildFly a través de su gestor de transacciones JTA nativo (Narayana).
+
+### 4. Aislamiento Asincrónico y Procesamiento por Prioridades
+*   **Qué cambia:** Reemplazaríamos la `PriorityBlockingQueue` de Java pura administrada manualmente y el `@Async` de Spring por **Jakarta Concurrency Utilities** o **Jakarta Messaging (JMS)**.
+*   **Cómo y por qué:** 
+    *   *La restricción clave:* En los servidores Jakarta EE, **está estrictamente prohibido crear hilos manualmente (`new Thread()`) o instanciar pools de hilos propios**, ya que el contenedor necesita administrar los hilos para inyectar contextos de transacciones, seguridad y monitorización.
+    *   *La solución elegante:* Migraríamos la cola asíncrona hacia **Jakarta Messaging (JMS)** usando una cola de mensajería real gestionada por el Application Server (por ejemplo, el broker ActiveMQ Artemis integrado en WildFly). Los despachadores asíncronos pasarían a ser **MDBs (Message-Driven Beans)** anotados con `@MessageDriven` que consumirían los mensajes de la cola de forma segura y concurrente. Esto permite que el pool de hilos y la resiliencia física de la cola sean administrados externamente desde la consola de WildFly, aislando aún más la lógica de negocio.
+
+### 5. Seguridad y Autenticación
+*   **Qué cambia:** Reemplazaríamos el filtro interceptor de Spring Security por un mecanismo basado en **Jakarta Security**.
+*   **Cómo y por qué:** Implementaríamos un `HttpAuthenticationMechanism` personalizado para interceptar el header `X-API-KEY` de forma estándar en el pipeline HTTP de Jakarta EE, junto con un `IdentityStore` que interactúe con nuestro adaptador de base de datos para buscar y verificar los hashes BCrypt de las API Keys. Esto nos permitiría utilizar la anotación declarativa de seguridad estándar `@RolesAllowed` en los endpoints.
+
+### 6. Empaquetado y Distribución
+*   **Qué cambia:** Cambiaríamos el empaquetado de la aplicación de un jar autoejecutable ("Fat JAR") de Spring Boot a un archivo web estándar **Thin WAR**.
+*   **Cómo y por qué:** Debido a que WildFly ya provee en runtime todas las librerías del estándar Jakarta EE (CDI, JAX-RS, JPA, JTA, JMS, etc.), nuestro archivo de despliegue `.war` no necesita contener ninguna de estas dependencias pesadas dentro de `WEB-INF/lib`. Esto reduce el tamaño del artefacto de construcción de **~60MB a menos de 5MB**, acelerando el pipeline de CI/CD y optimizando el almacenamiento en el servidor de aplicaciones.
