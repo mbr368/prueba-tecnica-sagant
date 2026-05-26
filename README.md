@@ -138,16 +138,24 @@ curl -X POST http://localhost:8080/api/v1/notifications \
   }'
 ```
 
-**💡 Simulación de Fallas (Para probar el circuito de reintentos que he implementado):**
-Si quieres probar que el sistema reintenta los envíos cuando un proveedor externo falla, puedes inyectar `"status": "FAIL"` dentro de `metadata`.
-- Para el canal `EMAIL`: Al detectar esta clave, mi lógica abortará el envío antes de contactar al SMTP y lanzará una excepción simulada.
-- Para el canal `SERVICE`: Si usas la URL de prueba `http://localhost:8080/api/v1/webhook` como destinatario, el webhook que he preparado analizará el payload y responderá con un HTTP `500 Internal Server Error` de manera forzada si detecta este flag.
-```json
-    "metadata": {
-      "status": "FAIL"
-    }
-  }'
-```
+#### 📋 Atributos Soportados en `metadata`
+El Hub de Notificaciones soporta de forma dinámica diversos atributos opcionales dentro del mapa `metadata` que configuran o alteran el comportamiento del despacho:
+
+| Atributo | Tipo | Descripción | Canales |
+| :--- | :--- | :--- | :--- |
+| `max_attempts` | Entero (`0` a `10`) | Configura de forma dinámica la cantidad máxima de intentos de despacho asíncronos para esta notificación específica, sobrescribiendo el límite global del sistema (`application.properties`). | `EMAIL`, `SERVICE` |
+| `retry_delay` | Entero (`0` a `2700`) | Define el tiempo de espera en segundos entre reintentos sucesivos para este mensaje, sobrescribiendo la configuración por defecto del sistema. | `EMAIL`, `SERVICE` |
+| `status` | String (`FAIL`) | **Simulador de Fallas**: Al inyectar esta clave con el valor `FAIL`, el sistema emula de manera determinista un fallo de red o caída del proveedor para probar el pipeline de reintentos sin afectar servidores reales. | `EMAIL`, `SERVICE` |
+| `apikey` | String | Credencial o token de autorización para el servicio externo receptor del webhook. | `SERVICE` |
+| `service` | String | Identificador del proveedor destinatario (e.g. `TELEGRAM` o `WHATSAPP`). Su validación estricta de nombres fue flexibilizada para admitir cualquier string de uso libre por parte del webhook. | `SERVICE` |
+
+> [!IMPORTANT]
+> Para el canal **`SERVICE`**, el mapa `metadata` es **OBLIGATORIO** y no puede estar vacío, pero el sistema no exige obligatoriamente ningún atributo interno específico. Podés enviar atributos personalizados o genéricos libremente según lo requiera tu webhook receptor.
+
+**💡 Cómo probar la simulación de fallas y reintentos asíncronos:**
+* **Para el canal `EMAIL`**: Al detectar `"status": "FAIL"` en la metadata, el adaptador de despacho abortará el envío real y lanzará una excepción controlada simétrica a un corte de conexión del servidor SMTP.
+* **Para el canal `SERVICE`**: Si utilizás la URL local `http://localhost:8080/api/v1/webhook` como `recipient` de tu petición, el controlador de pruebas interceptará el payload y forzará un código de respuesta HTTP `500 Internal Server Error` al detectar este flag, disparando los reintentos automáticos programados.
+
 
 * **Respuesta Exitosa (`202 Accepted`):**
 ```json
